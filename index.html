@@ -15,12 +15,14 @@
       background: #141312;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
       color: #efeae2;
+      touch-action: none;
     }
     #canvas-wrap {
       position: fixed;
       inset: 0;
       width: 100%;
       height: 100%;
+      touch-action: none;
     }
     #menu-overlay {
       position: fixed;
@@ -32,6 +34,7 @@
       padding: 18px;
       background: radial-gradient(circle at 50% 25%, rgba(44, 39, 32, 0.88), rgba(16, 15, 13, 0.96));
       backdrop-filter: blur(6px);
+      touch-action: auto;
     }
     .menu-card {
       width: 100%;
@@ -131,7 +134,7 @@
     }
     .pill {
       pointer-events: auto;
-      background: rgba(28, 26, 23, 0.86);
+      background: rgba(28, 26, 23, 0.88);
       border: 1px solid #3b362f;
       border-radius: 12px;
       padding: 8px 12px;
@@ -143,7 +146,7 @@
     .hud-actions { display: flex; gap: 8px; }
     .icon-btn {
       pointer-events: auto;
-      background: rgba(34, 31, 27, 0.9);
+      background: rgba(34, 31, 27, 0.92);
       border: 1px solid #423c34;
       color: #efeae2;
       border-radius: 11px;
@@ -157,7 +160,7 @@
       justify-content: center;
     }
     .hint-bar {
-      background: rgba(24, 22, 19, 0.84);
+      background: rgba(24, 22, 19, 0.86);
       border: 1px solid #353029;
       border-radius: 12px;
       padding: 7px 14px;
@@ -255,7 +258,6 @@
       }
       window.addEventListener('error', (e) => showError(e.message || 'Bilinmeyen hata'));
 
-      // Ses sentezi (harici dosya gerektirmez)
       let audioCtx = null;
       function playTone(freq, duration, type = 'triangle', gainVal = 0.08) {
         if (config.sound !== 'on') return;
@@ -314,7 +316,6 @@
       bindGroup('theme-group', 'theme', (val) => applyTheme(val));
       bindGroup('sound-group', 'sound');
 
-      // Satranç motoru durumu
       const PIECE_VALUES = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
       let board = [];
       let turn = 'w';
@@ -325,6 +326,7 @@
       let legalMovesForSelected = [];
       let aiThinking = false;
 
+      // r=0 (8. sıra, Siyah arka), r=7 (1. sıra, Beyaz arka); c=0..7 -> a..h
       function createInitialBoard() {
         const back = ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'];
         const b = Array.from({ length: 8 }, () => Array(8).fill(null));
@@ -630,26 +632,24 @@
         return bestMove;
       }
 
-      // Three.js sahne ve mimari/oryantal esintili taşlar
       let scene, camera, renderer;
       let boardGroup, piecesGroup, markersGroup;
       let lightTileMeshes = [];
       let darkTileMeshes = [];
       let frameMesh = null;
       let tilePickMeshes = [];
-      let pieceMeshes = {}; // key: "r,c" -> Group
+      let pieceMeshes = {};
       let slidingAnim = null;
 
-      // Kamera küresel koordinatları
       let camTarget = new THREE.Vector3(0, 0, 0);
-      let camRadius = 11.2;
+      let camRadius = 13.2;
       let camTheta = 0;
       let camPhi = 0.78;
 
       function updateCameraTransform() {
         if (!camera) return;
         camPhi = Math.max(0.22, Math.min(1.36, camPhi));
-        camRadius = Math.max(6.2, Math.min(18.5, camRadius));
+        camRadius = Math.max(7.5, Math.min(20.0, camRadius));
         const x = camTarget.x + camRadius * Math.sin(camPhi) * Math.sin(camTheta);
         const y = camTarget.y + camRadius * Math.cos(camPhi);
         const z = camTarget.z + camRadius * Math.sin(camPhi) * Math.cos(camTheta);
@@ -694,7 +694,6 @@
           head.castShadow = true;
           g.add(head);
         } else if (type === 'r') {
-          // Pagoda/burç esintili kale
           const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.29, 0.54, 8), mat);
           tower.position.y = 0.45;
           tower.castShadow = true;
@@ -707,7 +706,6 @@
           cap.position.y = 0.87;
           g.add(cap);
         } else if (type === 'n') {
-          // Stilize kavisli at başı
           const neck = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.46, 0.36), mat);
           neck.position.set(0, 0.42, isWhite ? -0.03 : 0.03);
           neck.rotation.x = isWhite ? 0.25 : -0.25;
@@ -722,7 +720,6 @@
           crest.position.set(0, 0.86, isWhite ? 0.04 : -0.04);
           g.add(crest);
         } else if (type === 'b') {
-          // Kubbe/stupa esintili fil
           const body = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.28, 0.52, 20), mat);
           body.position.y = 0.44;
           body.castShadow = true;
@@ -735,7 +732,6 @@
           finial.position.y = 1.12;
           g.add(finial);
         } else if (type === 'q') {
-          // Çok katmanlı taçlı vezir
           const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.29, 0.72, 24), mat);
           stem.position.y = 0.54;
           stem.castShadow = true;
@@ -751,7 +747,6 @@
           orb.position.y = 1.35;
           g.add(orb);
         } else if (type === 'k') {
-          // Kubbe ve hilal/sivri uçlu şah
           const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.3, 0.78, 24), mat);
           stem.position.y = 0.57;
           stem.castShadow = true;
@@ -880,6 +875,7 @@
             const pos = sqToWorld(r, c);
             mesh.position.set(pos.x, 0, pos.z);
             mesh.userData = { r, c };
+            mesh.traverse((child) => { child.userData = { r, c }; });
             piecesGroup.add(mesh);
             pieceMeshes[`${r},${c}`] = mesh;
           }
@@ -901,7 +897,7 @@
             new THREE.MeshBasicMaterial({ color: 0xe3b868, side: THREE.DoubleSide })
           );
           selRing.rotation.x = -Math.PI / 2;
-          selRing.position.set(selPos.x, 0.015, selPos.z);
+          selRing.position.set(selPos.x, 0.02, selPos.z);
           markersGroup.add(selRing);
         }
 
@@ -912,10 +908,10 @@
             new THREE.MeshBasicMaterial({
               color: mv.capture ? 0xc95a49 : 0x7fb388,
               transparent: true,
-              opacity: 0.78
+              opacity: 0.82
             })
           );
-          marker.position.set(p.x, 0.015, p.z);
+          marker.position.set(p.x, 0.02, p.z);
           markersGroup.add(marker);
         }
       }
@@ -993,7 +989,6 @@
         };
       }
 
-      // Dokunmatik/fare kamera ve taş seçimi
       const raycaster = new THREE.Raycaster();
       const pointerNDC = new THREE.Vector2();
 
@@ -1003,8 +998,17 @@
         pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
         pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
         raycaster.setFromCamera(pointerNDC, camera);
-        const hits = raycaster.intersectObjects(tilePickMeshes, false);
-        if (hits.length > 0) return hits[0].object.userData;
+
+        // Önce taşlara, sonra kare plakalara bak
+        const pieceHits = raycaster.intersectObjects(piecesGroup.children, true);
+        if (pieceHits.length > 0 && pieceHits[0].object.userData && pieceHits[0].object.userData.r !== undefined) {
+          return { r: pieceHits[0].object.userData.r, c: pieceHits[0].object.userData.c };
+        }
+
+        const tileHits = raycaster.intersectObjects(tilePickMeshes, false);
+        if (tileHits.length > 0 && tileHits[0].object.userData) {
+          return { r: tileHits[0].object.userData.r, c: tileHits[0].object.userData.c };
+        }
         return null;
       }
 
@@ -1036,6 +1040,7 @@
       function bindPointerControls(domEl) {
         let isDragging = false;
         let movedDist = 0;
+        let startX = 0, startY = 0;
         let prevX = 0, prevY = 0;
         let pinchStartDist = 0;
         let pinchStartRadius = camRadius;
@@ -1044,19 +1049,19 @@
           if (e.pointerType === 'touch' && !e.isPrimary) return;
           isDragging = true;
           movedDist = 0;
-          prevX = e.clientX;
-          prevY = e.clientY;
+          startX = prevX = e.clientX;
+          startY = prevY = e.clientY;
         });
 
         domEl.addEventListener('pointermove', (e) => {
           if (!isDragging) return;
           const dx = e.clientX - prevX;
           const dy = e.clientY - prevY;
-          movedDist += Math.hypot(dx, dy);
+          movedDist = Math.hypot(e.clientX - startX, e.clientY - startY);
           prevX = e.clientX;
           prevY = e.clientY;
 
-          if (movedDist > 6) {
+          if (movedDist > 12) {
             camTheta -= dx * 0.0085;
             camPhi -= dy * 0.0075;
             updateCameraTransform();
@@ -1066,7 +1071,7 @@
         domEl.addEventListener('pointerup', (e) => {
           if (!isDragging) return;
           isDragging = false;
-          if (movedDist <= 8) {
+          if (movedDist <= 14) {
             const sq = pickBoardSquare(e.clientX, e.clientY);
             if (sq) handleSquareTap(sq.r, sq.c);
           }
@@ -1150,7 +1155,7 @@
 
         camTheta = config.mode === 'ai' && config.humanSide === 'b' ? Math.PI : 0;
         camPhi = 0.78;
-        camRadius = 11.2;
+        camRadius = 13.2;
         updateCameraTransform();
 
         rebuildPieceMeshes();
@@ -1178,11 +1183,10 @@
       document.getElementById('cam-reset-btn').addEventListener('click', () => {
         camTheta = config.mode === 'ai' && config.humanSide === 'b' ? Math.PI : 0;
         camPhi = 0.78;
-        camRadius = 11.2;
+        camRadius = 13.2;
         updateCameraTransform();
       });
 
-      // Arka planda canlı 3D önizleme sahnesi başlat
       initThree();
       board = createInitialBoard();
       rebuildPieceMeshes();
