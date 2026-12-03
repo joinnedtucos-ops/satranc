@@ -3,924 +3,1190 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#23272b" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="apple-mobile-web-app-title" content="Hamle Ustası 3D" />
-  <title>Hamle Ustası 3D Satranç</title>
-  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <title>Hamle Ustası 3D</title>
   <style>
-    :root {
-      --bg-dark: #1d2124;
-      --panel: rgba(31, 36, 40, 0.84);
-      --panel-solid: #252b30;
-      --border: rgba(255, 255, 255, 0.11);
-      --text: #eceae4;
-      --muted: #a6aba6;
-      --accent: #b89b6a;
-      --accent-soft: rgba(184, 155, 106, 0.18);
-      --ok: #6ea886;
-      --warn: #c77d63;
-    }
-
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-      user-select: none;
-      -webkit-user-select: none;
-    }
-
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; user-select: none; }
     html, body {
       margin: 0;
       padding: 0;
       width: 100%;
       height: 100%;
       overflow: hidden;
-      background: var(--bg-dark);
-      color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
-      touch-action: none;
+      background: #141312;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #efeae2;
     }
-
     #canvas-wrap {
       position: fixed;
       inset: 0;
-      z-index: 1;
+      width: 100%;
+      height: 100%;
     }
-
-    /* Üst Bilgi & Kontrol Çubuğu */
-    .hud-top {
-      position: fixed;
-      top: 0;
-      left: 0;
-      right: 0;
-      z-index: 10;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      padding: max(10px, env(safe-area-inset-top)) 12px 10px;
-      pointer-events: none;
-      transition: opacity 0.25s ease;
-    }
-
-    .hud-top.hidden {
-      opacity: 0;
-      pointer-events: none;
-    }
-
-    .hud-group {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-      pointer-events: auto;
-    }
-
-    .pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-      background: var(--panel);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 8px 13px;
-      font-size: 13px;
-      font-weight: 600;
-      color: var(--text);
-      box-shadow: 0 6px 20px rgba(0,0,0,0.22);
-    }
-
-    .turn-dot {
-      width: 11px;
-      height: 11px;
-      border-radius: 50%;
-      border: 1.5px solid rgba(255,255,255,0.45);
-      background: #e6e0d4;
-      flex-shrink: 0;
-    }
-
-    .turn-dot.black {
-      background: #36393c;
-    }
-
-    .btn-icon {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      height: 36px;
-      padding: 0 12px;
-      border-radius: 999px;
-      border: 1px solid var(--border);
-      background: var(--panel);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
-      color: var(--text);
-      font-size: 12.5px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
-    }
-
-    .btn-icon:active {
-      transform: scale(0.96);
-    }
-
-    .btn-icon.active {
-      background: var(--accent-soft);
-      border-color: rgba(184, 155, 106, 0.55);
-      color: #e4cfa9;
-    }
-
-    /* Durum Mesajı */
-    .status-banner {
-      position: fixed;
-      top: calc(max(10px, env(safe-area-inset-top)) + 48px);
-      left: 50%;
-      transform: translateX(-50%);
-      z-index: 10;
-      background: var(--panel);
-      backdrop-filter: blur(10px);
-      border: 1px solid var(--border);
-      border-radius: 999px;
-      padding: 6px 14px;
-      font-size: 12px;
-      color: var(--muted);
-      white-space: nowrap;
-      pointer-events: none;
-      transition: opacity 0.25s ease;
-    }
-
-    .status-banner.hidden {
-      opacity: 0;
-    }
-
-    .status-banner.alert {
-      color: #ebb09b;
-      border-color: rgba(199, 125, 99, 0.45);
-    }
-
-    /* Alt Kamera & Hamle Çubuğu */
-    .hud-bottom {
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      z-index: 10;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 8px;
-      padding: 8px 12px max(12px, env(safe-area-inset-bottom));
-      pointer-events: none;
-      transition: opacity 0.25s ease;
-    }
-
-    .hud-bottom.hidden {
-      opacity: 0;
-    }
-
-    .cam-bar {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      flex-wrap: wrap;
-      gap: 6px;
-      pointer-events: auto;
-    }
-
-    .cam-chip {
-      background: var(--panel);
-      backdrop-filter: blur(10px);
-      border: 1px solid var(--border);
-      color: var(--muted);
-      border-radius: 999px;
-      padding: 6px 11px;
-      font-size: 11.5px;
-      font-weight: 600;
-      cursor: pointer;
-      transition: all 0.15s ease;
-    }
-
-    .cam-chip:active {
-      transform: scale(0.96);
-    }
-
-    .cam-chip.active {
-      color: var(--text);
-      border-color: rgba(184, 155, 106, 0.5);
-      background: var(--accent-soft);
-    }
-
-    /* Giriş / Ana Menü Ekranı */
-    .menu-overlay {
+    #menu-overlay {
       position: fixed;
       inset: 0;
-      z-index: 25;
+      z-index: 20;
       display: flex;
       align-items: center;
       justify-content: center;
       padding: 18px;
-      background: radial-gradient(circle at 50% 35%, rgba(24, 28, 32, 0.22), rgba(16, 19, 22, 0.72));
-      transition: opacity 0.35s ease, visibility 0.35s ease;
+      background: radial-gradient(circle at 50% 25%, rgba(44, 39, 32, 0.88), rgba(16, 15, 13, 0.96));
+      backdrop-filter: blur(6px);
     }
-
-    .menu-overlay.hidden {
-      opacity: 0;
-      visibility: hidden;
-      pointer-events: none;
-    }
-
     .menu-card {
       width: 100%;
       max-width: 410px;
-      max-height: 90vh;
-      overflow-y: auto;
-      background: rgba(30, 35, 39, 0.82);
-      backdrop-filter: blur(18px);
-      -webkit-backdrop-filter: blur(18px);
-      border: 1px solid rgba(255, 255, 255, 0.13);
-      border-radius: 24px;
+      background: #1f1d1a;
+      border: 1px solid #353029;
+      border-radius: 20px;
       padding: 22px 20px;
-      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.48);
+      box-shadow: 0 24px 60px rgba(0,0,0,0.65);
     }
-
     .brand-row {
       display: flex;
       align-items: center;
-      gap: 12px;
-      margin-bottom: 16px;
+      gap: 14px;
+      margin-bottom: 18px;
     }
-
     .brand-badge {
-      width: 46px;
-      height: 46px;
+      width: 48px;
+      height: 48px;
       border-radius: 14px;
-      background: rgba(184, 155, 106, 0.16);
-      border: 1px solid rgba(184, 155, 106, 0.38);
+      background: #2b2722;
+      border: 1px solid #4a4236;
       display: flex;
       align-items: center;
       justify-content: center;
       font-size: 24px;
-      color: #d8be90;
+      color: #c8a974;
       flex-shrink: 0;
     }
-
-    .brand-title {
-      margin: 0;
-      font-size: 20px;
-      font-weight: 700;
-      letter-spacing: -0.2px;
-      color: var(--text);
-    }
-
-    .brand-sub {
-      margin: 2px 0 0;
-      font-size: 12.5px;
-      color: var(--muted);
-    }
-
-    .section-block {
-      margin-bottom: 14px;
-    }
-
+    .brand-title { font-size: 21px; font-weight: 700; letter-spacing: 0.2px; }
+    .brand-sub { font-size: 12.5px; color: #b7afa3; margin-top: 2px; }
     .section-label {
-      display: block;
-      font-size: 11.5px;
-      font-weight: 600;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 1px;
+      color: #9e9588;
+      margin: 14px 0 8px;
       text-transform: uppercase;
-      letter-spacing: 0.6px;
-      color: var(--muted);
-      margin-bottom: 7px;
     }
-
-    .seg-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 7px;
-    }
-
-    .seg-grid.three {
-      grid-template-columns: repeat(3, 1fr);
-    }
-
-    .seg-btn {
-      padding: 9px 10px;
-      border-radius: 12px;
-      border: 1px solid var(--border);
-      background: rgba(255, 255, 255, 0.03);
-      color: var(--muted);
-      font-size: 12.5px;
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    .opt-btn {
+      background: #282520;
+      border: 1px solid #3a352e;
+      color: #e2dbd0;
+      border-radius: 11px;
+      padding: 10px 8px;
+      font-size: 13px;
       font-weight: 600;
       cursor: pointer;
       transition: all 0.15s ease;
-      text-align: center;
-    }
-
-    .seg-btn.active {
-      background: var(--accent-soft);
-      border-color: rgba(184, 155, 106, 0.55);
-      color: var(--text);
-    }
-
-    .theme-dot {
-      display: inline-block;
-      width: 9px;
-      height: 9px;
-      border-radius: 50%;
-      margin-right: 5px;
-      vertical-align: middle;
-      border: 1px solid rgba(255,255,255,0.25);
-    }
-
-    .start-btn {
-      width: 100%;
-      margin-top: 6px;
-      padding: 13px 16px;
-      border-radius: 14px;
-      border: 1px solid rgba(214, 185, 134, 0.45);
-      background: linear-gradient(135deg, #9d8154, #7c643f);
-      color: #fbf8f2;
-      font-size: 15px;
-      font-weight: 700;
-      cursor: pointer;
-      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
-      transition: transform 0.12s ease, filter 0.15s ease;
-    }
-
-    .start-btn:active {
-      transform: scale(0.98);
-    }
-
-    /* Terfi & Oyun Sonu Modalı */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      z-index: 30;
-      display: none;
+      display: flex;
       align-items: center;
       justify-content: center;
-      padding: 18px;
-      background: rgba(14, 17, 20, 0.65);
+      gap: 6px;
+    }
+    .opt-btn.active {
+      background: #352e22;
+      border-color: #b7965c;
+      color: #f6ebd6;
+    }
+    .dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+    .dot-sand { background: #c9b28d; }
+    .dot-sage { background: #7b947e; }
+    .dot-slate { background: #6f7c8a; }
+    #start-btn {
+      width: 100%;
+      margin-top: 20px;
+      padding: 14px;
+      border: none;
+      border-radius: 13px;
+      background: linear-gradient(180deg, #c5a367, #a48248);
+      color: #171410;
+      font-size: 15px;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+      cursor: pointer;
+      box-shadow: 0 8px 22px rgba(180, 145, 86, 0.25);
+    }
+    #start-btn:active { transform: scale(0.99); }
+
+    #hud {
+      position: fixed;
+      inset: 0;
+      z-index: 10;
+      pointer-events: none;
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      padding: 14px;
+    }
+    .hud-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .pill {
+      pointer-events: auto;
+      background: rgba(28, 26, 23, 0.86);
+      border: 1px solid #3b362f;
+      border-radius: 12px;
+      padding: 8px 12px;
+      font-size: 13px;
+      font-weight: 600;
+      color: #efeae2;
       backdrop-filter: blur(6px);
     }
-
-    .modal-backdrop.open {
-      display: flex;
-    }
-
-    .modal-box {
-      width: 100%;
-      max-width: 340px;
-      background: var(--panel-solid);
-      border: 1px solid var(--border);
-      border-radius: 20px;
-      padding: 20px;
-      text-align: center;
-      box-shadow: 0 20px 50px rgba(0,0,0,0.45);
-    }
-
-    .modal-title {
-      margin: 0 0 6px;
-      font-size: 18px;
-      font-weight: 700;
-    }
-
-    .modal-desc {
-      margin: 0 0 16px;
-      font-size: 13px;
-      color: var(--muted);
-    }
-
-    .promo-row {
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 8px;
-    }
-
-    .promo-btn {
-      padding: 12px 6px;
-      border-radius: 12px;
-      border: 1px solid var(--border);
-      background: rgba(255,255,255,0.04);
-      color: var(--text);
-      font-size: 22px;
-      cursor: pointer;
-    }
-
-    .promo-btn span {
-      display: block;
-      font-size: 11px;
-      color: var(--muted);
-      margin-top: 3px;
-    }
-
-    .modal-actions {
-      display: flex;
-      gap: 8px;
-      justify-content: center;
-    }
-
-    .modal-btn {
-      flex: 1;
-      padding: 10px 12px;
-      border-radius: 12px;
-      border: 1px solid var(--border);
-      background: rgba(255,255,255,0.06);
-      color: var(--text);
-      font-size: 13px;
+    .hud-actions { display: flex; gap: 8px; }
+    .icon-btn {
+      pointer-events: auto;
+      background: rgba(34, 31, 27, 0.9);
+      border: 1px solid #423c34;
+      color: #efeae2;
+      border-radius: 11px;
+      padding: 8px 11px;
+      font-size: 12.5px;
       font-weight: 600;
       cursor: pointer;
     }
-
-    .modal-btn.primary {
-      background: var(--accent-soft);
-      border-color: rgba(184, 155, 106, 0.55);
-      color: #ead5af;
+    .hud-bottom {
+      display: flex;
+      justify-content: center;
+    }
+    .hint-bar {
+      background: rgba(24, 22, 19, 0.84);
+      border: 1px solid #353029;
+      border-radius: 12px;
+      padding: 7px 14px;
+      font-size: 12px;
+      color: #c5bdb0;
+    }
+    #err-banner {
+      display: none;
+      position: fixed;
+      left: 12px;
+      right: 12px;
+      bottom: 64px;
+      z-index: 50;
+      background: #471d1d;
+      border: 1px solid #a84444;
+      color: #ffd6d6;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 12px;
+      word-break: break-word;
     }
   </style>
 </head>
 <body>
   <div id="canvas-wrap"></div>
+  <div id="err-banner"></div>
 
-  <!-- Oyun İçi Üst HUD -->
-  <div id="hudTop" class="hud-top hidden">
-    <div class="hud-group">
-      <div class="pill">
-        <span id="turnDot" class="turn-dot"></span>
-        <span id="turnText">Beyaz Sırası</span>
-      </div>
-      <button id="btnUndo" class="btn-icon" title="Geri Al">↩ Geri</button>
-    </div>
-    <div class="hud-group">
-      <button id="btnSound" class="btn-icon active" title="Ses">🔊</button>
-      <button id="btnMenu" class="btn-icon">☰ Menü</button>
-    </div>
-  </div>
-
-  <!-- Durum Bildirimi -->
-  <div id="statusBanner" class="status-banner hidden">Hamle yapmak için bir taş seçin</div>
-
-  <!-- Oyun İçi Alt Kamera Çubuğu -->
-  <div id="hudBottom" class="hud-bottom hidden">
-    <div class="cam-bar">
-      <button class="cam-chip active" data-cam="player">Oyuncu Açısı</button>
-      <button class="cam-chip" data-cam="low">Alçak Bakış</button>
-      <button class="cam-chip" data-cam="top">Kuş Bakışı</button>
-      <button class="cam-chip" data-cam="tour">360° Tur</button>
-    </div>
-  </div>
-
-  <!-- Giriş / Ana Menü -->
-  <div id="menuOverlay" class="menu-overlay">
+  <div id="menu-overlay">
     <div class="menu-card">
       <div class="brand-row">
         <div class="brand-badge">♛</div>
         <div>
-          <h1 class="brand-title">Hamle Ustası 3D</h1>
-          <p class="brand-sub">Mat Mimari Satranç • 360° Serbest Kamera</p>
+          <div class="brand-title">Hamle Ustası 3D</div>
+          <div class="brand-sub">Mat Mimari Satranç • 360° Serbest Kamera</div>
         </div>
       </div>
 
-      <div class="section-block">
-        <span class="section-label">Oyun Modu</span>
-        <div class="seg-grid" id="modeGroup">
-          <button class="seg-btn active" data-val="ai">Yapay Zekâ</button>
-          <button class="seg-btn" data-val="pvp">İki Kişilik</button>
+      <div class="section-label">Oyun Modu</div>
+      <div class="grid-2" id="mode-group">
+        <button class="opt-btn active" data-val="ai">Yapay Zekâ</button>
+        <button class="opt-btn" data-val="pvp">İki Kişilik</button>
+      </div>
+
+      <div id="ai-options">
+        <div class="section-label">Zorluk &amp; Taraf</div>
+        <div class="grid-3" id="diff-group">
+          <button class="opt-btn" data-val="easy">Kolay</button>
+          <button class="opt-btn active" data-val="medium">Orta</button>
+          <button class="opt-btn" data-val="hard">Zor</button>
+        </div>
+        <div class="grid-3" id="side-group" style="margin-top:8px;">
+          <button class="opt-btn active" data-val="w">Beyaz</button>
+          <button class="opt-btn" data-val="b">Siyah</button>
+          <button class="opt-btn" data-val="random">Rastgele</button>
         </div>
       </div>
 
-      <div class="section-block" id="aiOptions">
-        <span class="section-label">Zorluk & Taraf</span>
-        <div class="seg-grid three" id="diffGroup" style="margin-bottom:7px;">
-          <button class="seg-btn" data-val="easy">Kolay</button>
-          <button class="seg-btn active" data-val="medium">Orta</button>
-          <button class="seg-btn" data-val="hard">Zor</button>
-        </div>
-        <div class="seg-grid three" id="sideGroup">
-          <button class="seg-btn active" data-val="w">Beyaz</button>
-          <button class="seg-btn" data-val="b">Siyah</button>
-          <button class="seg-btn" data-val="random">Rastgele</button>
-        </div>
+      <div class="section-label">Tahta Teması</div>
+      <div class="grid-3" id="theme-group">
+        <button class="opt-btn active" data-val="sand"><span class="dot dot-sand"></span>Kumtaşı</button>
+        <button class="opt-btn" data-val="sage"><span class="dot dot-sage"></span>Adaçayı</button>
+        <button class="opt-btn" data-val="slate"><span class="dot dot-slate"></span>Arduvaz</button>
       </div>
 
-      <div class="section-block">
-        <span class="section-label">Tahta Teması</span>
-        <div class="seg-grid three" id="themeGroup">
-          <button class="seg-btn active" data-val="sandstone">
-            <span class="theme-dot" style="background:#c9b89c;"></span>Kumtaşı
-          </button>
-          <button class="seg-btn" data-val="sage">
-            <span class="theme-dot" style="background:#8fa396;"></span>Adaçayı
-          </button>
-          <button class="seg-btn" data-val="slate">
-            <span class="theme-dot" style="background:#4b535c;"></span>Arduvaz
-          </button>
-        </div>
+      <div class="section-label">Ses Efekti</div>
+      <div class="grid-2" id="sound-group">
+        <button class="opt-btn active" data-val="on">Açık</button>
+        <button class="opt-btn" data-val="off">Kapalı</button>
       </div>
 
-      <div class="section-block">
-        <span class="section-label">Ses Efekti</span>
-        <div class="seg-grid" id="soundGroup">
-          <button class="seg-btn active" data-val="on">Açık</button>
-          <button class="seg-btn" data-val="off">Kapalı</button>
-        </div>
-      </div>
-
-      <button id="btnStart" class="start-btn">Oyuna Başla</button>
+      <button id="start-btn" type="button">Oyuna Başla</button>
     </div>
   </div>
 
-  <!-- Terfi Modalı -->
-  <div id="promoModal" class="modal-backdrop">
-    <div class="modal-box">
-      <h3 class="modal-title">Piyon Terfisi</h3>
-      <p class="modal-desc">Yeni taşın türünü seçin</p>
-      <div class="promo-row">
-        <button class="promo-btn" data-p="q">♕<span>Vezir</span></button>
-        <button class="promo-btn" data-p="r">♖<span>Kale</span></button>
-        <button class="promo-btn" data-p="b">♗<span>Fil</span></button>
-        <button class="promo-btn" data-p="n">♘<span>At</span></button>
+  <div id="hud">
+    <div class="hud-top">
+      <div class="pill" id="status-pill">Sıra: Beyaz</div>
+      <div class="hud-actions">
+        <button class="icon-btn" id="cam-reset-btn" type="button">Kamera</button>
+        <button class="icon-btn" id="menu-open-btn" type="button">Menü</button>
       </div>
+    </div>
+    <div class="hud-bottom">
+      <div class="hint-bar" id="hint-bar">Taşa dokun, hedef kareye kaydır • İki parmak yakınlaştır</div>
     </div>
   </div>
 
-  <!-- Oyun Sonu Modalı -->
-  <div id="endModal" class="modal-backdrop">
-    <div class="modal-box">
-      <h3 id="endTitle" class="modal-title">Oyun Bitti</h3>
-      <p id="endDesc" class="modal-desc">Sonuç</p>
-      <div class="modal-actions">
-        <button id="btnRematch" class="modal-btn primary">Yeni Maç</button>
-        <button id="btnEndMenu" class="modal-btn">Ana Menü</button>
-      </div>
-    </div>
-  </div>
-
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script>
-    // --- SES MOTORU (Ahşap Kayma & Oturma) ---
-    const SoundFX = (() => {
-      let ctx = null;
-      let enabled = true;
+    (function () {
+      const errBanner = document.getElementById('err-banner');
+      function showError(msg) {
+        errBanner.style.display = 'block';
+        errBanner.textContent = 'Hata: ' + msg;
+      }
+      window.addEventListener('error', (e) => showError(e.message || 'Bilinmeyen hata'));
 
-      function ensureCtx() {
-        if (!enabled) return null;
-        if (!ctx) {
-          const AC = window.AudioContext || window.webkitAudioContext;
-          if (AC) ctx = new AC();
-        }
-        if (ctx && ctx.state === 'suspended') {
-          ctx.resume().catch(() => {});
-        }
-        return ctx;
+      // Ses sentezi (harici dosya gerektirmez)
+      let audioCtx = null;
+      function playTone(freq, duration, type = 'triangle', gainVal = 0.08) {
+        if (config.sound !== 'on') return;
+        try {
+          const Ctx = window.AudioContext || window.webkitAudioContext;
+          if (!Ctx) return;
+          if (!audioCtx) audioCtx = new Ctx();
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+          gain.gain.setValueAtTime(gainVal, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.0008, audioCtx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + duration);
+        } catch (_) {}
       }
 
-      function playSlide(durationSec = 0.26, captured = false) {
-        const c = ensureCtx();
-        if (!c) return;
-        const now = c.currentTime;
-
-        // Yumuşak filtrelenmiş gürültü ile ahşap yüzeyde kayma hissi
-        const len = Math.max(0.08, durationSec);
-        const bufferSize = Math.floor(c.sampleRate * len);
-        const noiseBuffer = c.createBuffer(1, bufferSize, c.sampleRate);
-        const data = noiseBuffer.getChannelData(0);
-        for (let i = 0; i < bufferSize; i++) {
-          const env = Math.sin((i / bufferSize) * Math.PI);
-          data[i] = (Math.random() * 2 - 1) * env * 0.22;
-        }
-
-        const noise = c.createBufferSource();
-        noise.buffer = noiseBuffer;
-
-        const filter = c.createBiquadFilter();
-        filter.type = 'bandpass';
-        filter.frequency.setValueAtTime(340, now);
-        filter.frequency.linearRampToValueAtTime(240, now + len);
-        filter.Q.value = 1.6;
-
-        const gain = c.createGain();
-        gain.gain.setValueAtTime(0.001, now);
-        gain.gain.linearRampToValueAtTime(captured ? 0.16 : 0.11, now + len * 0.35);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + len);
-
-        noise.connect(filter);
-        filter.connect(gain);
-        gain.connect(c.destination);
-        noise.start(now);
-        noise.stop(now + len + 0.02);
-
-        // Hedef kareye yumuşak oturma tınısı
-        const settleTime = now + len * 0.85;
-        const osc = c.createOscillator();
-        const oGain = c.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(captured ? 155 : 185, settleTime);
-        osc.frequency.exponentialRampToValueAtTime(72, settleTime + 0.09);
-
-        oGain.gain.setValueAtTime(captured ? 0.16 : 0.11, settleTime);
-        oGain.gain.exponentialRampToValueAtTime(0.001, settleTime + 0.095);
-
-        osc.connect(oGain);
-        oGain.connect(c.destination);
-        osc.start(settleTime);
-        osc.stop(settleTime + 0.1);
-      }
-
-      function playSelect() {
-        const c = ensureCtx();
-        if (!c) return;
-        const now = c.currentTime;
-        const osc = c.createOscillator();
-        const gain = c.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(420, now);
-        osc.frequency.exponentialRampToValueAtTime(520, now + 0.045);
-        gain.gain.setValueAtTime(0.04, now);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
-        osc.connect(gain);
-        gain.connect(c.destination);
-        osc.start(now);
-        osc.stop(now + 0.055);
-      }
-
-      return {
-        setEnabled(v) { enabled = !!v; },
-        isEnabled() { return enabled; },
-        playSlide,
-        playSelect
+      const THEMES = {
+        sand:  { light: 0xd8c7ab, dark: 0x6e5b46, frame: 0x2b241d, bg: 0x151311 },
+        sage:  { light: 0xc9d1c2, dark: 0x4f6353, frame: 0x222923, bg: 0x121613 },
+        slate: { light: 0xc2c8cf, dark: 0x434d59, frame: 0x1e2329, bg: 0x111418 }
       };
+
+      const config = {
+        mode: 'ai',
+        diff: 'medium',
+        sidePref: 'w',
+        theme: 'sand',
+        sound: 'on',
+        humanSide: 'w'
+      };
+
+      function bindGroup(groupId, key, onChange) {
+        const group = document.getElementById(groupId);
+        if (!group) return;
+        group.querySelectorAll('.opt-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            group.querySelectorAll('.opt-btn').forEach((b) => b.classList.remove('active'));
+            btn.classList.add('active');
+            config[key] = btn.dataset.val;
+            if (onChange) onChange(config[key]);
+            playTone(520, 0.05, 'sine', 0.05);
+          });
+        });
+      }
+
+      bindGroup('mode-group', 'mode', (val) => {
+        document.getElementById('ai-options').style.display = val === 'ai' ? 'block' : 'none';
+      });
+      bindGroup('diff-group', 'diff');
+      bindGroup('side-group', 'sidePref');
+      bindGroup('theme-group', 'theme', (val) => applyTheme(val));
+      bindGroup('sound-group', 'sound');
+
+      // Satranç motoru durumu
+      const PIECE_VALUES = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
+      let board = [];
+      let turn = 'w';
+      let castling = { wK: true, wQ: true, bK: true, bQ: true };
+      let enPassant = null;
+      let gameOver = false;
+      let selectedSq = null;
+      let legalMovesForSelected = [];
+      let aiThinking = false;
+
+      function createInitialBoard() {
+        const back = ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'];
+        const b = Array.from({ length: 8 }, () => Array(8).fill(null));
+        for (let c = 0; c < 8; c++) {
+          b[0][c] = { color: 'b', type: back[c] };
+          b[1][c] = { color: 'b', type: 'p' };
+          b[6][c] = { color: 'w', type: 'p' };
+          b[7][c] = { color: 'w', type: back[c] };
+        }
+        return b;
+      }
+
+      function cloneBoard(b) {
+        return b.map((row) => row.map((cell) => (cell ? { ...cell } : null)));
+      }
+
+      function inBounds(r, c) {
+        return r >= 0 && r < 8 && c >= 0 && c < 8;
+      }
+
+      function findKing(b, color) {
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            if (b[r][c] && b[r][c].color === color && b[r][c].type === 'k') return { r, c };
+          }
+        }
+        return null;
+      }
+
+      function isSquareAttacked(b, tr, tc, byColor) {
+        const pDir = byColor === 'w' ? 1 : -1;
+        for (const dc of [-1, 1]) {
+          const pr = tr + pDir;
+          const pc = tc + dc;
+          if (inBounds(pr, pc) && b[pr][pc] && b[pr][pc].color === byColor && b[pr][pc].type === 'p') {
+            return true;
+          }
+        }
+        const knightJumps = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+        for (const [dr, dc] of knightJumps) {
+          const nr = tr + dr, nc = tc + dc;
+          if (inBounds(nr, nc) && b[nr][nc] && b[nr][nc].color === byColor && b[nr][nc].type === 'n') {
+            return true;
+          }
+        }
+        const kingSteps = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+        for (const [dr, dc] of kingSteps) {
+          const kr = tr + dr, kc = tc + dc;
+          if (inBounds(kr, kc) && b[kr][kc] && b[kr][kc].color === byColor && b[kr][kc].type === 'k') {
+            return true;
+          }
+        }
+        const ortho = [[-1,0],[1,0],[0,-1],[0,1]];
+        for (const [dr, dc] of ortho) {
+          let r = tr + dr, c = tc + dc;
+          while (inBounds(r, c)) {
+            const p = b[r][c];
+            if (p) {
+              if (p.color === byColor && (p.type === 'r' || p.type === 'q')) return true;
+              break;
+            }
+            r += dr; c += dc;
+          }
+        }
+        const diag = [[-1,-1],[-1,1],[1,-1],[1,1]];
+        for (const [dr, dc] of diag) {
+          let r = tr + dr, c = tc + dc;
+          while (inBounds(r, c)) {
+            const p = b[r][c];
+            if (p) {
+              if (p.color === byColor && (p.type === 'b' || p.type === 'q')) return true;
+              break;
+            }
+            r += dr; c += dc;
+          }
+        }
+        return false;
+      }
+
+      function generatePseudoMoves(b, r, c, castState, ep) {
+        const piece = b[r][c];
+        if (!piece) return [];
+        const moves = [];
+        const color = piece.color;
+        const enemy = color === 'w' ? 'b' : 'w';
+
+        const pushMove = (tr, tc, extra = {}) => {
+          moves.push({ from: { r, c }, to: { r: tr, c: tc }, ...extra });
+        };
+
+        if (piece.type === 'p') {
+          const dir = color === 'w' ? -1 : 1;
+          const startRow = color === 'w' ? 6 : 1;
+          const promoRow = color === 'w' ? 0 : 7;
+
+          if (inBounds(r + dir, c) && !b[r + dir][c]) {
+            if (r + dir === promoRow) pushMove(r + dir, c, { promo: 'q' });
+            else {
+              pushMove(r + dir, c);
+              if (r === startRow && !b[r + 2 * dir][c]) {
+                pushMove(r + 2 * dir, c, { doublePawn: true });
+              }
+            }
+          }
+          for (const dc of [-1, 1]) {
+            const nc = c + dc, nr = r + dir;
+            if (!inBounds(nr, nc)) continue;
+            if (b[nr][nc] && b[nr][nc].color === enemy) {
+              if (nr === promoRow) pushMove(nr, nc, { promo: 'q', capture: true });
+              else pushMove(nr, nc, { capture: true });
+            } else if (ep && ep.r === nr && ep.c === nc) {
+              pushMove(nr, nc, { enPassantCapture: true, capture: true });
+            }
+          }
+        } else if (piece.type === 'n') {
+          const jumps = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+          for (const [dr, dc] of jumps) {
+            const nr = r + dr, nc = c + dc;
+            if (!inBounds(nr, nc)) continue;
+            if (!b[nr][nc]) pushMove(nr, nc);
+            else if (b[nr][nc].color === enemy) pushMove(nr, nc, { capture: true });
+          }
+        } else if (piece.type === 'k') {
+          const steps = [[-1,-1],[-1,0],[-1,1],[0,-1],[0,1],[1,-1],[1,0],[1,1]];
+          for (const [dr, dc] of steps) {
+            const nr = r + dr, nc = c + dc;
+            if (!inBounds(nr, nc)) continue;
+            if (!b[nr][nc]) pushMove(nr, nc);
+            else if (b[nr][nc].color === enemy) pushMove(nr, nc, { capture: true });
+          }
+          const baseRow = color === 'w' ? 7 : 0;
+          if (r === baseRow && c === 4 && !isSquareAttacked(b, r, c, enemy)) {
+            const kRight = color === 'w' ? castState.wK : castState.bK;
+            if (kRight && !b[baseRow][5] && !b[baseRow][6] &&
+                b[baseRow][7] && b[baseRow][7].color === color && b[baseRow][7].type === 'r' &&
+                !isSquareAttacked(b, baseRow, 5, enemy) && !isSquareAttacked(b, baseRow, 6, enemy)) {
+              pushMove(baseRow, 6, { castle: 'K' });
+            }
+            const qRight = color === 'w' ? castState.wQ : castState.bQ;
+            if (qRight && !b[baseRow][3] && !b[baseRow][2] && !b[baseRow][1] &&
+                b[baseRow][0] && b[baseRow][0].color === color && b[baseRow][0].type === 'r' &&
+                !isSquareAttacked(b, baseRow, 3, enemy) && !isSquareAttacked(b, baseRow, 2, enemy)) {
+              pushMove(baseRow, 2, { castle: 'Q' });
+            }
+          }
+        } else {
+          const dirs = [];
+          if (piece.type === 'r' || piece.type === 'q') dirs.push([-1,0],[1,0],[0,-1],[0,1]);
+          if (piece.type === 'b' || piece.type === 'q') dirs.push([-1,-1],[-1,1],[1,-1],[1,1]);
+          for (const [dr, dc] of dirs) {
+            let nr = r + dr, nc = c + dc;
+            while (inBounds(nr, nc)) {
+              if (!b[nr][nc]) pushMove(nr, nc);
+              else {
+                if (b[nr][nc].color === enemy) pushMove(nr, nc, { capture: true });
+                break;
+              }
+              nr += dr; nc += dc;
+            }
+          }
+        }
+        return moves;
+      }
+
+      function applyMoveOnState(b, castState, ep, mv) {
+        const nb = cloneBoard(b);
+        const nCast = { ...castState };
+        let nEp = null;
+        const moving = nb[mv.from.r][mv.from.c];
+        nb[mv.from.r][mv.from.c] = null;
+
+        if (mv.enPassantCapture) {
+          nb[mv.from.r][mv.to.c] = null;
+        }
+
+        nb[mv.to.r][mv.to.c] = mv.promo ? { color: moving.color, type: mv.promo } : moving;
+
+        if (mv.castle === 'K') {
+          const row = mv.from.r;
+          nb[row][5] = nb[row][7];
+          nb[row][7] = null;
+        } else if (mv.castle === 'Q') {
+          const row = mv.from.r;
+          nb[row][3] = nb[row][0];
+          nb[row][0] = null;
+        }
+
+        if (mv.doublePawn) {
+          nEp = { r: (mv.from.r + mv.to.r) / 2, c: mv.from.c };
+        }
+
+        if (moving.type === 'k') {
+          if (moving.color === 'w') { nCast.wK = false; nCast.wQ = false; }
+          else { nCast.bK = false; nCast.bQ = false; }
+        }
+        if (moving.type === 'r') {
+          if (mv.from.r === 7 && mv.from.c === 7) nCast.wK = false;
+          if (mv.from.r === 7 && mv.from.c === 0) nCast.wQ = false;
+          if (mv.from.r === 0 && mv.from.c === 7) nCast.bK = false;
+          if (mv.from.r === 0 && mv.from.c === 0) nCast.bQ = false;
+        }
+        if (mv.to.r === 7 && mv.to.c === 7) nCast.wK = false;
+        if (mv.to.r === 7 && mv.to.c === 0) nCast.wQ = false;
+        if (mv.to.r === 0 && mv.to.c === 7) nCast.bK = false;
+        if (mv.to.r === 0 && mv.to.c === 0) nCast.bQ = false;
+
+        return { board: nb, castling: nCast, enPassant: nEp };
+      }
+
+      function getLegalMoves(color, b = board, castState = castling, ep = enPassant) {
+        const legal = [];
+        const enemy = color === 'w' ? 'b' : 'w';
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            if (b[r][c] && b[r][c].color === color) {
+              const pseudo = generatePseudoMoves(b, r, c, castState, ep);
+              for (const mv of pseudo) {
+                const next = applyMoveOnState(b, castState, ep, mv);
+                const kPos = findKing(next.board, color);
+                if (kPos && !isSquareAttacked(next.board, kPos.r, kPos.c, enemy)) {
+                  legal.push(mv);
+                }
+              }
+            }
+          }
+        }
+        return legal;
+      }
+
+      function evaluateBoard(b) {
+        let score = 0;
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const p = b[r][c];
+            if (!p) continue;
+            const centerBonus = (3.5 - Math.abs(3.5 - r)) * 4 + (3.5 - Math.abs(3.5 - c)) * 4;
+            const val = PIECE_VALUES[p.type] + centerBonus;
+            score += p.color === 'w' ? val : -val;
+          }
+        }
+        return score;
+      }
+
+      function minimax(b, castState, ep, depth, alpha, beta, maximizing) {
+        const color = maximizing ? 'w' : 'b';
+        const moves = getLegalMoves(color, b, castState, ep);
+        if (depth === 0 || moves.length === 0) {
+          if (moves.length === 0) {
+            const kPos = findKing(b, color);
+            const enemy = maximizing ? 'b' : 'w';
+            if (kPos && isSquareAttacked(b, kPos.r, kPos.c, enemy)) {
+              return maximizing ? -99999 - depth * 100 : 99999 + depth * 100;
+            }
+            return 0;
+          }
+          return evaluateBoard(b);
+        }
+
+        if (maximizing) {
+          let maxEval = -Infinity;
+          for (const mv of moves) {
+            const next = applyMoveOnState(b, castState, ep, mv);
+            const ev = minimax(next.board, next.castling, next.enPassant, depth - 1, alpha, beta, false);
+            if (ev > maxEval) maxEval = ev;
+            if (ev > alpha) alpha = ev;
+            if (beta <= alpha) break;
+          }
+          return maxEval;
+        } else {
+          let minEval = Infinity;
+          for (const mv of moves) {
+            const next = applyMoveOnState(b, castState, ep, mv);
+            const ev = minimax(next.board, next.castling, next.enPassant, depth - 1, alpha, beta, true);
+            if (ev < minEval) minEval = ev;
+            if (ev < beta) beta = ev;
+            if (beta <= alpha) break;
+          }
+          return minEval;
+        }
+      }
+
+      function pickAIMove(color) {
+        const moves = getLegalMoves(color);
+        if (!moves.length) return null;
+        if (config.diff === 'easy') {
+          return moves[Math.floor(Math.random() * moves.length)];
+        }
+        const depth = config.diff === 'hard' ? 3 : 2;
+        const isWhite = color === 'w';
+        let bestMove = moves[0];
+        let bestVal = isWhite ? -Infinity : Infinity;
+
+        for (const mv of moves) {
+          const next = applyMoveOnState(board, castling, enPassant, mv);
+          const val = minimax(next.board, next.castling, next.enPassant, depth - 1, -Infinity, Infinity, !isWhite);
+          const jitter = (Math.random() - 0.5) * 14;
+          const adj = val + jitter;
+          if (isWhite ? adj > bestVal : adj < bestVal) {
+            bestVal = adj;
+            bestMove = mv;
+          }
+        }
+        return bestMove;
+      }
+
+      // Three.js sahne ve mimari/oryantal esintili taşlar
+      let scene, camera, renderer;
+      let boardGroup, piecesGroup, markersGroup;
+      let lightTileMeshes = [];
+      let darkTileMeshes = [];
+      let frameMesh = null;
+      let tilePickMeshes = [];
+      let pieceMeshes = {}; // key: "r,c" -> Group
+      let slidingAnim = null;
+
+      // Kamera küresel koordinatları
+      let camTarget = new THREE.Vector3(0, 0, 0);
+      let camRadius = 11.2;
+      let camTheta = 0;
+      let camPhi = 0.78;
+
+      function updateCameraTransform() {
+        if (!camera) return;
+        camPhi = Math.max(0.22, Math.min(1.36, camPhi));
+        camRadius = Math.max(6.2, Math.min(18.5, camRadius));
+        const x = camTarget.x + camRadius * Math.sin(camPhi) * Math.sin(camTheta);
+        const y = camTarget.y + camRadius * Math.cos(camPhi);
+        const z = camTarget.z + camRadius * Math.sin(camPhi) * Math.cos(camTheta);
+        camera.position.set(x, y, z);
+        camera.lookAt(camTarget);
+      }
+
+      function sqToWorld(r, c) {
+        return { x: (c - 3.5) * 1.0, z: (r - 3.5) * 1.0 };
+      }
+
+      function createArchitecturalPiece(type, color) {
+        const g = new THREE.Group();
+        const isWhite = color === 'w';
+        const mat = new THREE.MeshStandardMaterial({
+          color: isWhite ? 0xe7decb : 0x2c2926,
+          roughness: isWhite ? 0.58 : 0.46,
+          metalness: isWhite ? 0.05 : 0.14
+        });
+        const accentMat = new THREE.MeshStandardMaterial({
+          color: isWhite ? 0xb5955d : 0x7a6543,
+          roughness: 0.42,
+          metalness: 0.25
+        });
+
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.41, 0.12, 24), mat);
+        base.position.y = 0.06;
+        base.castShadow = true;
+        g.add(base);
+
+        const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.31, 0.35, 0.06, 24), accentMat);
+        collar.position.y = 0.15;
+        g.add(collar);
+
+        if (type === 'p') {
+          const body = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.29, 0.34, 18), mat);
+          body.position.y = 0.34;
+          body.castShadow = true;
+          g.add(body);
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 20, 16), mat);
+          head.position.y = 0.58;
+          head.castShadow = true;
+          g.add(head);
+        } else if (type === 'r') {
+          // Pagoda/burç esintili kale
+          const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.29, 0.54, 8), mat);
+          tower.position.y = 0.45;
+          tower.castShadow = true;
+          g.add(tower);
+          const eaves = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.22, 0.12, 8), accentMat);
+          eaves.position.y = 0.76;
+          eaves.castShadow = true;
+          g.add(eaves);
+          const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 0.12, 8), mat);
+          cap.position.y = 0.87;
+          g.add(cap);
+        } else if (type === 'n') {
+          // Stilize kavisli at başı
+          const neck = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.46, 0.36), mat);
+          neck.position.set(0, 0.42, isWhite ? -0.03 : 0.03);
+          neck.rotation.x = isWhite ? 0.25 : -0.25;
+          neck.castShadow = true;
+          g.add(neck);
+          const snout = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.2, 0.34), mat);
+          snout.position.set(0, 0.68, isWhite ? -0.1 : 0.1);
+          snout.rotation.x = isWhite ? -0.35 : 0.35;
+          snout.castShadow = true;
+          g.add(snout);
+          const crest = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.22, 6), accentMat);
+          crest.position.set(0, 0.86, isWhite ? 0.04 : -0.04);
+          g.add(crest);
+        } else if (type === 'b') {
+          // Kubbe/stupa esintili fil
+          const body = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.28, 0.52, 20), mat);
+          body.position.y = 0.44;
+          body.castShadow = true;
+          g.add(body);
+          const dome = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.42, 20), mat);
+          dome.position.y = 0.88;
+          dome.castShadow = true;
+          g.add(dome);
+          const finial = new THREE.Mesh(new THREE.SphereGeometry(0.065, 12, 12), accentMat);
+          finial.position.y = 1.12;
+          g.add(finial);
+        } else if (type === 'q') {
+          // Çok katmanlı taçlı vezir
+          const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.29, 0.72, 24), mat);
+          stem.position.y = 0.54;
+          stem.castShadow = true;
+          g.add(stem);
+          const tier1 = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.2, 0.14, 12), accentMat);
+          tier1.position.y = 0.94;
+          g.add(tier1);
+          const crown = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.32, 12), mat);
+          crown.position.y = 1.16;
+          crown.castShadow = true;
+          g.add(crown);
+          const orb = new THREE.Mesh(new THREE.SphereGeometry(0.075, 14, 14), accentMat);
+          orb.position.y = 1.35;
+          g.add(orb);
+        } else if (type === 'k') {
+          // Kubbe ve hilal/sivri uçlu şah
+          const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.3, 0.78, 24), mat);
+          stem.position.y = 0.57;
+          stem.castShadow = true;
+          g.add(stem);
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.04, 10, 24), accentMat);
+          ring.rotation.x = Math.PI / 2;
+          ring.position.y = 0.98;
+          g.add(ring);
+          const dome = new THREE.Mesh(new THREE.SphereGeometry(0.23, 20, 16), mat);
+          dome.scale.set(1, 1.15, 1);
+          dome.position.y = 1.12;
+          dome.castShadow = true;
+          g.add(dome);
+          const spire = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.28, 8), accentMat);
+          spire.position.y = 1.46;
+          g.add(spire);
+        }
+
+        return g;
+      }
+
+      function initThree() {
+        const container = document.getElementById('canvas-wrap');
+        if (!window.THREE) {
+          showError('Three.js yüklenemedi. İnternet bağlantını kontrol et.');
+          return;
+        }
+        scene = new THREE.Scene();
+        scene.background = new THREE.Color(THEMES[config.theme].bg);
+
+        camera = new THREE.PerspectiveCamera(42, container.clientWidth / container.clientHeight, 0.1, 100);
+        updateCameraTransform();
+
+        renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+        renderer.setSize(container.clientWidth, container.clientHeight);
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        container.innerHTML = '';
+        container.appendChild(renderer.domElement);
+
+        const hemi = new THREE.HemisphereLight(0xf6efe2, 0x2b2620, 0.95);
+        scene.add(hemi);
+
+        const dirLight = new THREE.DirectionalLight(0xfff5e4, 1.15);
+        dirLight.position.set(6, 12, 7);
+        dirLight.castShadow = true;
+        dirLight.shadow.mapSize.set(1024, 1024);
+        scene.add(dirLight);
+
+        const fillLight = new THREE.DirectionalLight(0x9bb0c9, 0.35);
+        fillLight.position.set(-7, 6, -6);
+        scene.add(fillLight);
+
+        boardGroup = new THREE.Group();
+        piecesGroup = new THREE.Group();
+        markersGroup = new THREE.Group();
+        scene.add(boardGroup);
+        scene.add(piecesGroup);
+        scene.add(markersGroup);
+
+        const frameGeo = new THREE.BoxGeometry(8.8, 0.38, 8.8);
+        const frameMat = new THREE.MeshStandardMaterial({
+          color: THEMES[config.theme].frame,
+          roughness: 0.72,
+          metalness: 0.08
+        });
+        frameMesh = new THREE.Mesh(frameGeo, frameMat);
+        frameMesh.position.y = -0.21;
+        frameMesh.receiveShadow = true;
+        boardGroup.add(frameMesh);
+
+        const tileGeo = new THREE.BoxGeometry(1.0, 0.08, 1.0);
+        const lightMat = new THREE.MeshStandardMaterial({ color: THEMES[config.theme].light, roughness: 0.78 });
+        const darkMat = new THREE.MeshStandardMaterial({ color: THEMES[config.theme].dark, roughness: 0.78 });
+
+        lightTileMeshes = [];
+        darkTileMeshes = [];
+        tilePickMeshes = [];
+
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const isLight = (r + c) % 2 === 0;
+            const tile = new THREE.Mesh(tileGeo, isLight ? lightMat : darkMat);
+            const pos = sqToWorld(r, c);
+            tile.position.set(pos.x, -0.04, pos.z);
+            tile.receiveShadow = true;
+            tile.userData = { r, c };
+            boardGroup.add(tile);
+            tilePickMeshes.push(tile);
+            if (isLight) lightTileMeshes.push(tile);
+            else darkTileMeshes.push(tile);
+          }
+        }
+
+        bindPointerControls(renderer.domElement);
+        window.addEventListener('resize', () => {
+          if (!renderer || !camera) return;
+          camera.aspect = container.clientWidth / container.clientHeight;
+          camera.updateProjectionMatrix();
+          renderer.setSize(container.clientWidth, container.clientHeight);
+        });
+
+        animate();
+      }
+
+      function applyTheme(themeKey) {
+        config.theme = themeKey;
+        const t = THEMES[themeKey] || THEMES.sand;
+        if (scene) scene.background = new THREE.Color(t.bg);
+        if (frameMesh) frameMesh.material.color.setHex(t.frame);
+        lightTileMeshes.forEach((m) => m.material.color.setHex(t.light));
+        darkTileMeshes.forEach((m) => m.material.color.setHex(t.dark));
+      }
+
+      function rebuildPieceMeshes() {
+        while (piecesGroup.children.length > 0) {
+          piecesGroup.remove(piecesGroup.children[0]);
+        }
+        pieceMeshes = {};
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            const p = board[r][c];
+            if (!p) continue;
+            const mesh = createArchitecturalPiece(p.type, p.color);
+            const pos = sqToWorld(r, c);
+            mesh.position.set(pos.x, 0, pos.z);
+            mesh.userData = { r, c };
+            piecesGroup.add(mesh);
+            pieceMeshes[`${r},${c}`] = mesh;
+          }
+        }
+      }
+
+      function clearMarkers() {
+        while (markersGroup.children.length > 0) {
+          markersGroup.remove(markersGroup.children[0]);
+        }
+      }
+
+      function renderMarkers() {
+        clearMarkers();
+        if (selectedSq) {
+          const selPos = sqToWorld(selectedSq.r, selectedSq.c);
+          const selRing = new THREE.Mesh(
+            new THREE.RingGeometry(0.36, 0.46, 28),
+            new THREE.MeshBasicMaterial({ color: 0xe3b868, side: THREE.DoubleSide })
+          );
+          selRing.rotation.x = -Math.PI / 2;
+          selRing.position.set(selPos.x, 0.015, selPos.z);
+          markersGroup.add(selRing);
+        }
+
+        for (const mv of legalMovesForSelected) {
+          const p = sqToWorld(mv.to.r, mv.to.c);
+          const marker = new THREE.Mesh(
+            new THREE.CylinderGeometry(mv.capture ? 0.36 : 0.16, mv.capture ? 0.36 : 0.16, 0.03, 20),
+            new THREE.MeshBasicMaterial({
+              color: mv.capture ? 0xc95a49 : 0x7fb388,
+              transparent: true,
+              opacity: 0.78
+            })
+          );
+          marker.position.set(p.x, 0.015, p.z);
+          markersGroup.add(marker);
+        }
+      }
+
+      function updateStatusText() {
+        const pill = document.getElementById('status-pill');
+        if (!pill) return;
+        const moves = getLegalMoves(turn);
+        const kPos = findKing(board, turn);
+        const inCheck = kPos && isSquareAttacked(board, kPos.r, kPos.c, turn === 'w' ? 'b' : 'w');
+
+        if (moves.length === 0) {
+          gameOver = true;
+          if (inCheck) {
+            pill.textContent = turn === 'w' ? 'Mat • Siyah Kazandı' : 'Mat • Beyaz Kazandı';
+          } else {
+            pill.textContent = 'Pat • Berabere';
+          }
+          return;
+        }
+
+        const turnLabel = turn === 'w' ? 'Beyaz' : 'Siyah';
+        if (config.mode === 'ai') {
+          const who = turn === config.humanSide ? 'Sen' : 'Yapay Zekâ';
+          pill.textContent = `Sıra: ${turnLabel} (${who})${inCheck ? ' • Şah!' : ''}`;
+        } else {
+          pill.textContent = `Sıra: ${turnLabel}${inCheck ? ' • Şah!' : ''}`;
+        }
+      }
+
+      function finishMoveAnimationAndState(mv, nextState) {
+        board = nextState.board;
+        castling = nextState.castling;
+        enPassant = nextState.enPassant;
+        turn = turn === 'w' ? 'b' : 'w';
+        selectedSq = null;
+        legalMovesForSelected = [];
+        rebuildPieceMeshes();
+        renderMarkers();
+        updateStatusText();
+        playTone(mv.capture ? 260 : 410, 0.08, 'triangle', 0.08);
+
+        if (!gameOver && config.mode === 'ai' && turn !== config.humanSide) {
+          aiThinking = true;
+          setTimeout(() => {
+            if (gameOver || turn === config.humanSide) {
+              aiThinking = false;
+              return;
+            }
+            const aiMv = pickAIMove(turn);
+            aiThinking = false;
+            if (aiMv) executeMoveWithSlide(aiMv);
+          }, 260);
+        }
+      }
+
+      function executeMoveWithSlide(mv) {
+        const nextState = applyMoveOnState(board, castling, enPassant, mv);
+        const movingMesh = pieceMeshes[`${mv.from.r},${mv.from.c}`];
+        if (!movingMesh) {
+          finishMoveAnimationAndState(mv, nextState);
+          return;
+        }
+        const fromPos = sqToWorld(mv.from.r, mv.from.c);
+        const toPos = sqToWorld(mv.to.r, mv.to.c);
+        slidingAnim = {
+          mesh: movingMesh,
+          fromX: fromPos.x,
+          fromZ: fromPos.z,
+          toX: toPos.x,
+          toZ: toPos.z,
+          t: 0,
+          duration: 0.22,
+          onDone: () => finishMoveAnimationAndState(mv, nextState)
+        };
+      }
+
+      // Dokunmatik/fare kamera ve taş seçimi
+      const raycaster = new THREE.Raycaster();
+      const pointerNDC = new THREE.Vector2();
+
+      function pickBoardSquare(clientX, clientY) {
+        if (!renderer || !camera) return null;
+        const rect = renderer.domElement.getBoundingClientRect();
+        pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+        pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+        raycaster.setFromCamera(pointerNDC, camera);
+        const hits = raycaster.intersectObjects(tilePickMeshes, false);
+        if (hits.length > 0) return hits[0].object.userData;
+        return null;
+      }
+
+      function handleSquareTap(r, c) {
+        if (gameOver || aiThinking || slidingAnim) return;
+        if (config.mode === 'ai' && turn !== config.humanSide) return;
+
+        if (selectedSq) {
+          const chosen = legalMovesForSelected.find((m) => m.to.r === r && m.to.c === c);
+          if (chosen) {
+            executeMoveWithSlide(chosen);
+            return;
+          }
+        }
+
+        const cell = board[r][c];
+        if (cell && cell.color === turn) {
+          selectedSq = { r, c };
+          legalMovesForSelected = getLegalMoves(turn).filter((m) => m.from.r === r && m.from.c === c);
+          renderMarkers();
+          playTone(580, 0.04, 'sine', 0.04);
+        } else {
+          selectedSq = null;
+          legalMovesForSelected = [];
+          renderMarkers();
+        }
+      }
+
+      function bindPointerControls(domEl) {
+        let isDragging = false;
+        let movedDist = 0;
+        let prevX = 0, prevY = 0;
+        let pinchStartDist = 0;
+        let pinchStartRadius = camRadius;
+
+        domEl.addEventListener('pointerdown', (e) => {
+          if (e.pointerType === 'touch' && !e.isPrimary) return;
+          isDragging = true;
+          movedDist = 0;
+          prevX = e.clientX;
+          prevY = e.clientY;
+        });
+
+        domEl.addEventListener('pointermove', (e) => {
+          if (!isDragging) return;
+          const dx = e.clientX - prevX;
+          const dy = e.clientY - prevY;
+          movedDist += Math.hypot(dx, dy);
+          prevX = e.clientX;
+          prevY = e.clientY;
+
+          if (movedDist > 6) {
+            camTheta -= dx * 0.0085;
+            camPhi -= dy * 0.0075;
+            updateCameraTransform();
+          }
+        });
+
+        domEl.addEventListener('pointerup', (e) => {
+          if (!isDragging) return;
+          isDragging = false;
+          if (movedDist <= 8) {
+            const sq = pickBoardSquare(e.clientX, e.clientY);
+            if (sq) handleSquareTap(sq.r, sq.c);
+          }
+        });
+
+        domEl.addEventListener('touchstart', (e) => {
+          if (e.touches.length === 2) {
+            isDragging = false;
+            pinchStartDist = Math.hypot(
+              e.touches[0].clientX - e.touches[1].clientX,
+              e.touches[0].clientY - e.touches[1].clientY
+            );
+            pinchStartRadius = camRadius;
+          }
+        }, { passive: true });
+
+        domEl.addEventListener('touchmove', (e) => {
+          if (e.touches.length === 2 && pinchStartDist > 0) {
+            const dist = Math.hypot(
+              e.touches[0].clientX - e.touches[1].clientX,
+              e.touches[0].clientY - e.touches[1].clientY
+            );
+            camRadius = pinchStartRadius * (pinchStartDist / dist);
+            updateCameraTransform();
+          }
+        }, { passive: true });
+
+        domEl.addEventListener('wheel', (e) => {
+          e.preventDefault();
+          camRadius += e.deltaY * 0.006;
+          updateCameraTransform();
+        }, { passive: false });
+      }
+
+      let lastTime = performance.now();
+      function animate(now = performance.now()) {
+        requestAnimationFrame(animate);
+        const dt = Math.min((now - lastTime) / 1000, 0.05);
+        lastTime = now;
+
+        if (slidingAnim) {
+          slidingAnim.t += dt;
+          const p = Math.min(1, slidingAnim.t / slidingAnim.duration);
+          const ease = 1 - Math.pow(1 - p, 3);
+          slidingAnim.mesh.position.x = slidingAnim.fromX + (slidingAnim.toX - slidingAnim.fromX) * ease;
+          slidingAnim.mesh.position.z = slidingAnim.fromZ + (slidingAnim.toZ - slidingAnim.fromZ) * ease;
+          if (p >= 1) {
+            const doneFn = slidingAnim.onDone;
+            slidingAnim = null;
+            if (doneFn) doneFn();
+          }
+        }
+
+        if (renderer && scene && camera) {
+          renderer.render(scene, camera);
+        }
+      }
+
+      function startNewMatch() {
+        if (!scene) initThree();
+        applyTheme(config.theme);
+
+        board = createInitialBoard();
+        castling = { wK: true, wQ: true, bK: true, bQ: true };
+        enPassant = null;
+        turn = 'w';
+        gameOver = false;
+        aiThinking = false;
+        selectedSq = null;
+        legalMovesForSelected = [];
+
+        if (config.mode === 'ai') {
+          if (config.sidePref === 'random') {
+            config.humanSide = Math.random() < 0.5 ? 'w' : 'b';
+          } else {
+            config.humanSide = config.sidePref;
+          }
+        } else {
+          config.humanSide = 'w';
+        }
+
+        camTheta = config.mode === 'ai' && config.humanSide === 'b' ? Math.PI : 0;
+        camPhi = 0.78;
+        camRadius = 11.2;
+        updateCameraTransform();
+
+        rebuildPieceMeshes();
+        clearMarkers();
+        updateStatusText();
+
+        document.getElementById('menu-overlay').style.display = 'none';
+        document.getElementById('hud').style.display = 'flex';
+        playTone(640, 0.07, 'triangle', 0.07);
+
+        if (config.mode === 'ai' && config.humanSide === 'b') {
+          aiThinking = true;
+          setTimeout(() => {
+            const aiMv = pickAIMove('w');
+            aiThinking = false;
+            if (aiMv) executeMoveWithSlide(aiMv);
+          }, 300);
+        }
+      }
+
+      document.getElementById('start-btn').addEventListener('click', startNewMatch);
+      document.getElementById('menu-open-btn').addEventListener('click', () => {
+        document.getElementById('menu-overlay').style.display = 'flex';
+      });
+      document.getElementById('cam-reset-btn').addEventListener('click', () => {
+        camTheta = config.mode === 'ai' && config.humanSide === 'b' ? Math.PI : 0;
+        camPhi = 0.78;
+        camRadius = 11.2;
+        updateCameraTransform();
+      });
+
+      // Arka planda canlı 3D önizleme sahnesi başlat
+      initThree();
+      board = createInitialBoard();
+      rebuildPieceMeshes();
     })();
-
-    // --- SATRANÇ KURALLARI & MOTORU ---
-    const PIECE_VAL = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
-
-    const PST_PAWN = [
-      [0,  0,  0,  0,  0,  0,  0,  0],
-      [50, 50, 50, 50, 50, 50, 50, 50],
-      [10, 10, 20, 30, 30, 20, 10, 10],
-      [5,  5, 10, 25, 25, 10,  5,  5],
-      [0,  0,  0, 20, 20,  0,  0,  0],
-      [5, -5,-10,  0,  0,-10, -5,  5],
-      [5, 10, 10,-20,-20, 10, 10,  5],
-      [0,  0,  0,  0,  0,  0,  0,  0]
-    ];
-
-    const PST_MINOR = [
-      [-50,-40,-30,-30,-30,-30,-40,-50],
-      [-40,-20,  0,  0,  0,  0,-20,-40],
-      [-30,  0, 10, 15, 15, 10,  0,-30],
-      [-30,  5, 15, 20, 20, 15,  5,-30],
-      [-30,  0, 15, 20, 20, 15,  0,-30],
-      [-30,  5, 10, 15, 15, 10,  5,-30],
-      [-40,-20,  0,  5,  5,  0,-20,-40],
-      [-50,-40,-30,-30,-30,-30,-40,-50]
-    ];
-
-    function initialBoard() {
-      const back = ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'];
-      const b = Array.from({ length: 8 }, () => Array(8).fill(null));
-      for (let c = 0; c < 8; c++) {
-        b[0][c] = { color: 'b', type: back[c] };
-        b[1][c] = { color: 'b', type: 'p' };
-        b[6][c] = { color: 'w', type: 'p' };
-        b[7][c] = { color: 'w', type: back[c] };
-      }
-      return b;
-    }
-
-    function cloneState(st) {
-      return {
-        board: st.board.map(row => row.map(cell => (cell ? { ...cell } : null))),
-        turn: st.turn,
-        castling: { ...st.castling },
-        enPassant: st.enPassant ? { ...st.enPassant } : null,
-        halfmove: st.halfmove
-      };
-    }
-
-    function inBounds(r, c) {
-      return r >= 0 && r < 8 && c >= 0 && c < 8;
-    }
-
-    function findKing(board, color) {
-      for (let r = 0; r < 8; r++) {
-        for (let c = 0; c < 8; c++) {
-          const p = board[r][c];
-          if (p && p.color === color && p.type === 'k') return { r, c };
-        }
-      }
-      return null;
-    }
-
-    function isSquareAttacked(board, targetR, targetC, byColor) {
-      // Piyon saldırısı
-      const pDir = byColor === 'w' ? 1 : -1;
-      for (const dc of [-1, 1]) {
-        const pr = targetR + pDir;
-        const pc = targetC + dc;
-        if (inBounds(pr, pc)) {
-          const p = board[pr][pc];
-          if (p && p.color === byColor && p.type === 'p') return true;
-        }
-      }
-      // At saldırısı
-      const nJumps = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
-      for (const [dr, dc] of nJumps) {
-        const nr = targetR + dr, nc = targetC + dc;
-        if (inBounds(nr, nc)) {
-          const p = board[nr][nc];
-          if (p && p.color === byColor && p.type === 'n') return true;
-        }
-      }
-      // Şah saldırısı
-      for (let dr = -1; dr <= 1; dr++) {
-        for (let dc = -1; dc <= 1; dc++) {
-          if (!dr && !dc) continue;
-          const kr = targetR + dr, kc = targetC + dc;
-          if (inBounds(kr, kc)) {
-            const p = board[kr][kc];
-            if (p && p.color === byColor && p.type === 'k') return true;
-          }
-        }
-      }
-      // Düz hatlar (Kale / Vezir)
-      const ortho = [[-1,0],[1,0],[0,-1],[0,1]];
-      for (const [dr, dc] of ortho) {
-        let r = targetR + dr, c = targetC + dc;
-        while (inBounds(r, c)) {
-          const p = board[r][c];
-          if (p) {
-            if (p.color === byColor && (p.type === 'r' || p.type === 'q')) return true;
-            break;
-          }
-          r += dr; c += dc;
-        }
-      }
-      // Çapraz hatlar (Fil / Vezir)
-      const diag = [[-1,-1],[-1,1],[1,-1],[1,1]];
-      for (const [dr, dc] of diag) {
-        let r = targetR + dr, c = targetC + dc;
-        while (inBounds(r, c)) {
-          const p = board[r][c];
-          if (p) {
-            if (p.color === byColor && (p.type === 'b' || p.type === 'q')) return true;
-            break;
-          }
-          r += dr; c += dc;
-        }
-      }
-      return false;
-    }
-
-    function isInCheck(board, color) {
-      const k = findKing(board, color);
-      if (!k) return false;
-      return isSquareAttacked(board, k.r, k.c, color === 'w' ? 'b' : 'w');
-    }
-
-    function generatePseudoMoves(st, color) {
-      const moves = [];
-      const b = st.board;
-
-      for (let r = 0; r < 8; r++) {
-        for (let c = 0; c < 8; c++) {
-          const p = b[r][c];
-          if (!p || p.color !== color) continue;
-
-          if (p.type === 'p') {
-            const dir = color === 'w' ? -1 : 1;
-            const startRow = color === 'w' ? 6 : 1;
-            const promoRow = color === 'w' ? 0 : 7;
-
-            // İleri 1
-            const r1 = r + dir;
-            if (inBounds(r1, c) && !b[r1][c]) {
-              if (r1 === promoRow) {
-                for (const pr of ['q', 'r', 'b', 'n']) {
-                  moves.push({ from: { r, c }, to: { r: r1, c }, piece: p, promo: pr });
-                }
-              } else {
-                moves.push({ from: { r, c }, to: { r: r1, c }, piece: p });
-              }
-              // İleri 2
-              const r2 = r + dir * 2;
-              if (r === startRow && !b[r2][c]) {
-                moves.push({
-                  from: { r, c },
-                  to: { r: r2, c },
-                  piece: p,
-                  doublePush: { r: r1, c }
-                });
-              }
-            }
-
-            // Çapraz alma & En Passant
-            for (const dc of [-1, 1]) {
-              const nc = c + dc;
-              if (!inBounds(r1, nc)) continue;
-              const target = b[r1][nc];
-              if (target && target.color !== color) {
-                if (r1 === promoRow) {
-                  for (const pr of ['q', 'r', 'b', 'n']) {
-                    moves.push({ from: { r, c }, to: { r: r1, c: nc }, piece: p, captured: target, promo: pr });
-                  }
-                } else {
-                  moves.push({ from: { r, c }, to: { r: r1, c: nc }, piece: p, captured: target });
-                }
-              } else if (st.enPassant && st.enPassant.r === r1 && st.enPassant.c === nc) {
-                const capPos = { r, c: nc };
-                const capPiece = b[r][nc];
-                if (capPiece && capPiece.color !== color) {
-                  moves.push({
-                    from: { r, c },
-                    to: { r: r1, c: nc },
-                    piece: p,
-                    captured: capPiece,
-                    enPassantCap: capPos
-                  });
-                }
-              }
-            }
-          } else if (p.type === 'n') {
-            const jumps = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
-            for (const [dr, dc] of jumps) {
-              const nr = r + dr, nc = c + dc;
-              if (!inBounds(nr, nc)) continue;
-              const t = b[nr][nc];
-              if (!t || t.color !== color) {
-                moves.push({ from: { r, c }, to: { r: nr, c: nc }, piece: p, captured: t || null });
-              }
-            }
-          } else if (p.type === 'b' || p.type === 'r' || p.type === 'q') {
-            const dirs = [];
-            if (p.type === 'b' || p.type === 'q') dirs.push([-1,-1],[-1,1],[1,-1],[1,1]);
-            if (p.type === 'r' || p.type === 'q') dirs.push([-1,0],[1,0],[0,-1],[0,1]);
-            for (const [dr, dc] of dirs) {
-              let nr = r + dr, nc = c + dc;
-              while (inBounds(nr, nc)) {
-                const t = b[nr][nc];
-                if (!t) {
-                  moves.push({ from: { r, c }, to: { r: nr, c: nc }, piece: p });
-                } else {
-                  if (t.color !== color) {
-                    moves.push({ from: { r, c }, to: { r: nr, c: nc }, piece: p, captured: t });
-                  }
-                  break;
-                }
-                nr += dr; nc += dc;
-              }
-            }
-          } else if (p.type === 'k') {
-            for (let dr = -1; dr <= 1; dr++) {
-              for (let dc = -1; dc <= 1; dc++) {
-                if (!dr && !dc) continue;
-                const nr = r + dr, nc = c + dc;
-                if (!inBounds(nr, nc)) continue;
-                const t = b[nr][nc];
-                if (!t || t.color !== color) {
-                  moves.push({ from: { r, c }, to: { r: nr, c: nc }, piece: p, captured: t || null });
-                }
-              }
-            }
-            // Rok
-            const homeRow = color === 'w' ? 7 : 0;
-            const enemy = color === 'w' ? 'b' : 'w';
-            if (r === homeRow && c === 4 && !isSquareAttacked(b, homeRow, 4, enemy)) {
-              const kSide = color === 'w' ? st.castling.wK : st.castling.bK;
-              if (kSide && !b[homeRow][5] && !b[homeRow][6] &&
-                  b[homeRow][7] && b[homeRow][7].color === color && b[homeRow][7].type === 'r' &&
-                  !isSquareAttacked(b, homeRow, 5, enemy) && !isSquareAttacked(b, homeRow, 6, enemy)) {
-                moves.push({
-                  from: { r: homeRow, c: 4 },
-                  to: { r: homeRow, c: 6 },
-                  piece: p,
-                  castle: 'K'
-                });
-              }
-              const qSide = color === 'w' ? st.castling.wQ : st.castling.bQ;
-              if (qSide && !b[homeRow][3] && !b[homeRow][2] && !b[homeRow][1] &&
-                  b[homeRow][0] && b[homeRow][0].color === color && b[homeRow][0].type === 'r' &&
-                  !isSquareAttacked(b, homeRow, 3, enemy) && !isSquareAttacked(b, homeRow, 2, enemy)) {
-                moves.push({
-                  from: { r: homeRow, c: 4 },
-                  to: { r: homeRow, c: 2 },
-                  piece: p,
-                  castle: 'Q'
-                });
-              }
-            }
-          }
-        }
-      }
-      return moves;
-    }
-
-    function applyMoveToState(st, mv) {
-      const next = cloneState(st);
-      const b = next.board;
-      const p = b[mv.from.r][mv.from.c];
-      b[mv.from.r]
-
+  </script>
+</body>
+</html>
