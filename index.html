@@ -1,1 +1,926 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#23272b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Hamle Ustası 3D" />
+  <title>Hamle Ustası 3D Satranç</title>
+  <script src="https://unpkg.com/three@0.160.0/build/three.min.js"></script>
+  <style>
+    :root {
+      --bg-dark: #1d2124;
+      --panel: rgba(31, 36, 40, 0.84);
+      --panel-solid: #252b30;
+      --border: rgba(255, 255, 255, 0.11);
+      --text: #eceae4;
+      --muted: #a6aba6;
+      --accent: #b89b6a;
+      --accent-soft: rgba(184, 155, 106, 0.18);
+      --ok: #6ea886;
+      --warn: #c77d63;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg-dark);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      touch-action: none;
+    }
+
+    #canvas-wrap {
+      position: fixed;
+      inset: 0;
+      z-index: 1;
+    }
+
+    /* Üst Bilgi & Kontrol Çubuğu */
+    .hud-top {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: max(10px, env(safe-area-inset-top)) 12px 10px;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .hud-top.hidden {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .hud-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      pointer-events: auto;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 8px 13px;
+      font-size: 13px;
+      font-weight: 600;
+      color: var(--text);
+      box-shadow: 0 6px 20px rgba(0,0,0,0.22);
+    }
+
+    .turn-dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255,255,255,0.45);
+      background: #e6e0d4;
+      flex-shrink: 0;
+    }
+
+    .turn-dot.black {
+      background: #36393c;
+    }
+
+    .btn-icon {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      height: 36px;
+      padding: 0 12px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: var(--text);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .btn-icon:active {
+      transform: scale(0.96);
+    }
+
+    .btn-icon.active {
+      background: var(--accent-soft);
+      border-color: rgba(184, 155, 106, 0.55);
+      color: #e4cfa9;
+    }
+
+    /* Durum Mesajı */
+    .status-banner {
+      position: fixed;
+      top: calc(max(10px, env(safe-area-inset-top)) + 48px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 10;
+      background: var(--panel);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 6px 14px;
+      font-size: 12px;
+      color: var(--muted);
+      white-space: nowrap;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .status-banner.hidden {
+      opacity: 0;
+    }
+
+    .status-banner.alert {
+      color: #ebb09b;
+      border-color: rgba(199, 125, 99, 0.45);
+    }
+
+    /* Alt Kamera & Hamle Çubuğu */
+    .hud-bottom {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
+      padding: 8px 12px max(12px, env(safe-area-inset-bottom));
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .hud-bottom.hidden {
+      opacity: 0;
+    }
+
+    .cam-bar {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 6px;
+      pointer-events: auto;
+    }
+
+    .cam-chip {
+      background: var(--panel);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: 999px;
+      padding: 6px 11px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .cam-chip:active {
+      transform: scale(0.96);
+    }
+
+    .cam-chip.active {
+      color: var(--text);
+      border-color: rgba(184, 155, 106, 0.5);
+      background: var(--accent-soft);
+    }
+
+    /* Giriş / Ana Menü Ekranı */
+    .menu-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 25;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: radial-gradient(circle at 50% 35%, rgba(24, 28, 32, 0.22), rgba(16, 19, 22, 0.72));
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+
+    .menu-overlay.hidden {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .menu-card {
+      width: 100%;
+      max-width: 410px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: rgba(30, 35, 39, 0.82);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      border-radius: 24px;
+      padding: 22px 20px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.48);
+    }
+
+    .brand-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .brand-badge {
+      width: 46px;
+      height: 46px;
+      border-radius: 14px;
+      background: rgba(184, 155, 106, 0.16);
+      border: 1px solid rgba(184, 155, 106, 0.38);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      color: #d8be90;
+      flex-shrink: 0;
+    }
+
+    .brand-title {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 700;
+      letter-spacing: -0.2px;
+      color: var(--text);
+    }
+
+    .brand-sub {
+      margin: 2px 0 0;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+
+    .section-block {
+      margin-bottom: 14px;
+    }
+
+    .section-label {
+      display: block;
+      font-size: 11.5px;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.6px;
+      color: var(--muted);
+      margin-bottom: 7px;
+    }
+
+    .seg-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 7px;
+    }
+
+    .seg-grid.three {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
+    .seg-btn {
+      padding: 9px 10px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.03);
+      color: var(--muted);
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-align: center;
+    }
+
+    .seg-btn.active {
+      background: var(--accent-soft);
+      border-color: rgba(184, 155, 106, 0.55);
+      color: var(--text);
+    }
+
+    .theme-dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      margin-right: 5px;
+      vertical-align: middle;
+      border: 1px solid rgba(255,255,255,0.25);
+    }
+
+    .start-btn {
+      width: 100%;
+      margin-top: 6px;
+      padding: 13px 16px;
+      border-radius: 14px;
+      border: 1px solid rgba(214, 185, 134, 0.45);
+      background: linear-gradient(135deg, #9d8154, #7c643f);
+      color: #fbf8f2;
+      font-size: 15px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 10px 24px rgba(0, 0, 0, 0.28);
+      transition: transform 0.12s ease, filter 0.15s ease;
+    }
+
+    .start-btn:active {
+      transform: scale(0.98);
+    }
+
+    /* Terfi & Oyun Sonu Modalı */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      z-index: 30;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 18px;
+      background: rgba(14, 17, 20, 0.65);
+      backdrop-filter: blur(6px);
+    }
+
+    .modal-backdrop.open {
+      display: flex;
+    }
+
+    .modal-box {
+      width: 100%;
+      max-width: 340px;
+      background: var(--panel-solid);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 20px;
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.45);
+    }
+
+    .modal-title {
+      margin: 0 0 6px;
+      font-size: 18px;
+      font-weight: 700;
+    }
+
+    .modal-desc {
+      margin: 0 0 16px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .promo-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 8px;
+    }
+
+    .promo-btn {
+      padding: 12px 6px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,0.04);
+      color: var(--text);
+      font-size: 22px;
+      cursor: pointer;
+    }
+
+    .promo-btn span {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+
+    .modal-actions {
+      display: flex;
+      gap: 8px;
+      justify-content: center;
+    }
+
+    .modal-btn {
+      flex: 1;
+      padding: 10px 12px;
+      border-radius: 12px;
+      border: 1px solid var(--border);
+      background: rgba(255,255,255,0.06);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .modal-btn.primary {
+      background: var(--accent-soft);
+      border-color: rgba(184, 155, 106, 0.55);
+      color: #ead5af;
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-wrap"></div>
+
+  <!-- Oyun İçi Üst HUD -->
+  <div id="hudTop" class="hud-top hidden">
+    <div class="hud-group">
+      <div class="pill">
+        <span id="turnDot" class="turn-dot"></span>
+        <span id="turnText">Beyaz Sırası</span>
+      </div>
+      <button id="btnUndo" class="btn-icon" title="Geri Al">↩ Geri</button>
+    </div>
+    <div class="hud-group">
+      <button id="btnSound" class="btn-icon active" title="Ses">🔊</button>
+      <button id="btnMenu" class="btn-icon">☰ Menü</button>
+    </div>
+  </div>
+
+  <!-- Durum Bildirimi -->
+  <div id="statusBanner" class="status-banner hidden">Hamle yapmak için bir taş seçin</div>
+
+  <!-- Oyun İçi Alt Kamera Çubuğu -->
+  <div id="hudBottom" class="hud-bottom hidden">
+    <div class="cam-bar">
+      <button class="cam-chip active" data-cam="player">Oyuncu Açısı</button>
+      <button class="cam-chip" data-cam="low">Alçak Bakış</button>
+      <button class="cam-chip" data-cam="top">Kuş Bakışı</button>
+      <button class="cam-chip" data-cam="tour">360° Tur</button>
+    </div>
+  </div>
+
+  <!-- Giriş / Ana Menü -->
+  <div id="menuOverlay" class="menu-overlay">
+    <div class="menu-card">
+      <div class="brand-row">
+        <div class="brand-badge">♛</div>
+        <div>
+          <h1 class="brand-title">Hamle Ustası 3D</h1>
+          <p class="brand-sub">Mat Mimari Satranç • 360° Serbest Kamera</p>
+        </div>
+      </div>
+
+      <div class="section-block">
+        <span class="section-label">Oyun Modu</span>
+        <div class="seg-grid" id="modeGroup">
+          <button class="seg-btn active" data-val="ai">Yapay Zekâ</button>
+          <button class="seg-btn" data-val="pvp">İki Kişilik</button>
+        </div>
+      </div>
+
+      <div class="section-block" id="aiOptions">
+        <span class="section-label">Zorluk & Taraf</span>
+        <div class="seg-grid three" id="diffGroup" style="margin-bottom:7px;">
+          <button class="seg-btn" data-val="easy">Kolay</button>
+          <button class="seg-btn active" data-val="medium">Orta</button>
+          <button class="seg-btn" data-val="hard">Zor</button>
+        </div>
+        <div class="seg-grid three" id="sideGroup">
+          <button class="seg-btn active" data-val="w">Beyaz</button>
+          <button class="seg-btn" data-val="b">Siyah</button>
+          <button class="seg-btn" data-val="random">Rastgele</button>
+        </div>
+      </div>
+
+      <div class="section-block">
+        <span class="section-label">Tahta Teması</span>
+        <div class="seg-grid three" id="themeGroup">
+          <button class="seg-btn active" data-val="sandstone">
+            <span class="theme-dot" style="background:#c9b89c;"></span>Kumtaşı
+          </button>
+          <button class="seg-btn" data-val="sage">
+            <span class="theme-dot" style="background:#8fa396;"></span>Adaçayı
+          </button>
+          <button class="seg-btn" data-val="slate">
+            <span class="theme-dot" style="background:#4b535c;"></span>Arduvaz
+          </button>
+        </div>
+      </div>
+
+      <div class="section-block">
+        <span class="section-label">Ses Efekti</span>
+        <div class="seg-grid" id="soundGroup">
+          <button class="seg-btn active" data-val="on">Açık</button>
+          <button class="seg-btn" data-val="off">Kapalı</button>
+        </div>
+      </div>
+
+      <button id="btnStart" class="start-btn">Oyuna Başla</button>
+    </div>
+  </div>
+
+  <!-- Terfi Modalı -->
+  <div id="promoModal" class="modal-backdrop">
+    <div class="modal-box">
+      <h3 class="modal-title">Piyon Terfisi</h3>
+      <p class="modal-desc">Yeni taşın türünü seçin</p>
+      <div class="promo-row">
+        <button class="promo-btn" data-p="q">♕<span>Vezir</span></button>
+        <button class="promo-btn" data-p="r">♖<span>Kale</span></button>
+        <button class="promo-btn" data-p="b">♗<span>Fil</span></button>
+        <button class="promo-btn" data-p="n">♘<span>At</span></button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Oyun Sonu Modalı -->
+  <div id="endModal" class="modal-backdrop">
+    <div class="modal-box">
+      <h3 id="endTitle" class="modal-title">Oyun Bitti</h3>
+      <p id="endDesc" class="modal-desc">Sonuç</p>
+      <div class="modal-actions">
+        <button id="btnRematch" class="modal-btn primary">Yeni Maç</button>
+        <button id="btnEndMenu" class="modal-btn">Ana Menü</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // --- SES MOTORU (Ahşap Kayma & Oturma) ---
+    const SoundFX = (() => {
+      let ctx = null;
+      let enabled = true;
+
+      function ensureCtx() {
+        if (!enabled) return null;
+        if (!ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) ctx = new AC();
+        }
+        if (ctx && ctx.state === 'suspended') {
+          ctx.resume().catch(() => {});
+        }
+        return ctx;
+      }
+
+      function playSlide(durationSec = 0.26, captured = false) {
+        const c = ensureCtx();
+        if (!c) return;
+        const now = c.currentTime;
+
+        // Yumuşak filtrelenmiş gürültü ile ahşap yüzeyde kayma hissi
+        const len = Math.max(0.08, durationSec);
+        const bufferSize = Math.floor(c.sampleRate * len);
+        const noiseBuffer = c.createBuffer(1, bufferSize, c.sampleRate);
+        const data = noiseBuffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          const env = Math.sin((i / bufferSize) * Math.PI);
+          data[i] = (Math.random() * 2 - 1) * env * 0.22;
+        }
+
+        const noise = c.createBufferSource();
+        noise.buffer = noiseBuffer;
+
+        const filter = c.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(340, now);
+        filter.frequency.linearRampToValueAtTime(240, now + len);
+        filter.Q.value = 1.6;
+
+        const gain = c.createGain();
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(captured ? 0.16 : 0.11, now + len * 0.35);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + len);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(c.destination);
+        noise.start(now);
+        noise.stop(now + len + 0.02);
+
+        // Hedef kareye yumuşak oturma tınısı
+        const settleTime = now + len * 0.85;
+        const osc = c.createOscillator();
+        const oGain = c.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(captured ? 155 : 185, settleTime);
+        osc.frequency.exponentialRampToValueAtTime(72, settleTime + 0.09);
+
+        oGain.gain.setValueAtTime(captured ? 0.16 : 0.11, settleTime);
+        oGain.gain.exponentialRampToValueAtTime(0.001, settleTime + 0.095);
+
+        osc.connect(oGain);
+        oGain.connect(c.destination);
+        osc.start(settleTime);
+        osc.stop(settleTime + 0.1);
+      }
+
+      function playSelect() {
+        const c = ensureCtx();
+        if (!c) return;
+        const now = c.currentTime;
+        const osc = c.createOscillator();
+        const gain = c.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(420, now);
+        osc.frequency.exponentialRampToValueAtTime(520, now + 0.045);
+        gain.gain.setValueAtTime(0.04, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
+        osc.connect(gain);
+        gain.connect(c.destination);
+        osc.start(now);
+        osc.stop(now + 0.055);
+      }
+
+      return {
+        setEnabled(v) { enabled = !!v; },
+        isEnabled() { return enabled; },
+        playSlide,
+        playSelect
+      };
+    })();
+
+    // --- SATRANÇ KURALLARI & MOTORU ---
+    const PIECE_VAL = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
+
+    const PST_PAWN = [
+      [0,  0,  0,  0,  0,  0,  0,  0],
+      [50, 50, 50, 50, 50, 50, 50, 50],
+      [10, 10, 20, 30, 30, 20, 10, 10],
+      [5,  5, 10, 25, 25, 10,  5,  5],
+      [0,  0,  0, 20, 20,  0,  0,  0],
+      [5, -5,-10,  0,  0,-10, -5,  5],
+      [5, 10, 10,-20,-20, 10, 10,  5],
+      [0,  0,  0,  0,  0,  0,  0,  0]
+    ];
+
+    const PST_MINOR = [
+      [-50,-40,-30,-30,-30,-30,-40,-50],
+      [-40,-20,  0,  0,  0,  0,-20,-40],
+      [-30,  0, 10, 15, 15, 10,  0,-30],
+      [-30,  5, 15, 20, 20, 15,  5,-30],
+      [-30,  0, 15, 20, 20, 15,  0,-30],
+      [-30,  5, 10, 15, 15, 10,  5,-30],
+      [-40,-20,  0,  5,  5,  0,-20,-40],
+      [-50,-40,-30,-30,-30,-30,-40,-50]
+    ];
+
+    function initialBoard() {
+      const back = ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'];
+      const b = Array.from({ length: 8 }, () => Array(8).fill(null));
+      for (let c = 0; c < 8; c++) {
+        b[0][c] = { color: 'b', type: back[c] };
+        b[1][c] = { color: 'b', type: 'p' };
+        b[6][c] = { color: 'w', type: 'p' };
+        b[7][c] = { color: 'w', type: back[c] };
+      }
+      return b;
+    }
+
+    function cloneState(st) {
+      return {
+        board: st.board.map(row => row.map(cell => (cell ? { ...cell } : null))),
+        turn: st.turn,
+        castling: { ...st.castling },
+        enPassant: st.enPassant ? { ...st.enPassant } : null,
+        halfmove: st.halfmove
+      };
+    }
+
+    function inBounds(r, c) {
+      return r >= 0 && r < 8 && c >= 0 && c < 8;
+    }
+
+    function findKing(board, color) {
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const p = board[r][c];
+          if (p && p.color === color && p.type === 'k') return { r, c };
+        }
+      }
+      return null;
+    }
+
+    function isSquareAttacked(board, targetR, targetC, byColor) {
+      // Piyon saldırısı
+      const pDir = byColor === 'w' ? 1 : -1;
+      for (const dc of [-1, 1]) {
+        const pr = targetR + pDir;
+        const pc = targetC + dc;
+        if (inBounds(pr, pc)) {
+          const p = board[pr][pc];
+          if (p && p.color === byColor && p.type === 'p') return true;
+        }
+      }
+      // At saldırısı
+      const nJumps = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+      for (const [dr, dc] of nJumps) {
+        const nr = targetR + dr, nc = targetC + dc;
+        if (inBounds(nr, nc)) {
+          const p = board[nr][nc];
+          if (p && p.color === byColor && p.type === 'n') return true;
+        }
+      }
+      // Şah saldırısı
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          if (!dr && !dc) continue;
+          const kr = targetR + dr, kc = targetC + dc;
+          if (inBounds(kr, kc)) {
+            const p = board[kr][kc];
+            if (p && p.color === byColor && p.type === 'k') return true;
+          }
+        }
+      }
+      // Düz hatlar (Kale / Vezir)
+      const ortho = [[-1,0],[1,0],[0,-1],[0,1]];
+      for (const [dr, dc] of ortho) {
+        let r = targetR + dr, c = targetC + dc;
+        while (inBounds(r, c)) {
+          const p = board[r][c];
+          if (p) {
+            if (p.color === byColor && (p.type === 'r' || p.type === 'q')) return true;
+            break;
+          }
+          r += dr; c += dc;
+        }
+      }
+      // Çapraz hatlar (Fil / Vezir)
+      const diag = [[-1,-1],[-1,1],[1,-1],[1,1]];
+      for (const [dr, dc] of diag) {
+        let r = targetR + dr, c = targetC + dc;
+        while (inBounds(r, c)) {
+          const p = board[r][c];
+          if (p) {
+            if (p.color === byColor && (p.type === 'b' || p.type === 'q')) return true;
+            break;
+          }
+          r += dr; c += dc;
+        }
+      }
+      return false;
+    }
+
+    function isInCheck(board, color) {
+      const k = findKing(board, color);
+      if (!k) return false;
+      return isSquareAttacked(board, k.r, k.c, color === 'w' ? 'b' : 'w');
+    }
+
+    function generatePseudoMoves(st, color) {
+      const moves = [];
+      const b = st.board;
+
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const p = b[r][c];
+          if (!p || p.color !== color) continue;
+
+          if (p.type === 'p') {
+            const dir = color === 'w' ? -1 : 1;
+            const startRow = color === 'w' ? 6 : 1;
+            const promoRow = color === 'w' ? 0 : 7;
+
+            // İleri 1
+            const r1 = r + dir;
+            if (inBounds(r1, c) && !b[r1][c]) {
+              if (r1 === promoRow) {
+                for (const pr of ['q', 'r', 'b', 'n']) {
+                  moves.push({ from: { r, c }, to: { r: r1, c }, piece: p, promo: pr });
+                }
+              } else {
+                moves.push({ from: { r, c }, to: { r: r1, c }, piece: p });
+              }
+              // İleri 2
+              const r2 = r + dir * 2;
+              if (r === startRow && !b[r2][c]) {
+                moves.push({
+                  from: { r, c },
+                  to: { r: r2, c },
+                  piece: p,
+                  doublePush: { r: r1, c }
+                });
+              }
+            }
+
+            // Çapraz alma & En Passant
+            for (const dc of [-1, 1]) {
+              const nc = c + dc;
+              if (!inBounds(r1, nc)) continue;
+              const target = b[r1][nc];
+              if (target && target.color !== color) {
+                if (r1 === promoRow) {
+                  for (const pr of ['q', 'r', 'b', 'n']) {
+                    moves.push({ from: { r, c }, to: { r: r1, c: nc }, piece: p, captured: target, promo: pr });
+                  }
+                } else {
+                  moves.push({ from: { r, c }, to: { r: r1, c: nc }, piece: p, captured: target });
+                }
+              } else if (st.enPassant && st.enPassant.r === r1 && st.enPassant.c === nc) {
+                const capPos = { r, c: nc };
+                const capPiece = b[r][nc];
+                if (capPiece && capPiece.color !== color) {
+                  moves.push({
+                    from: { r, c },
+                    to: { r: r1, c: nc },
+                    piece: p,
+                    captured: capPiece,
+                    enPassantCap: capPos
+                  });
+                }
+              }
+            }
+          } else if (p.type === 'n') {
+            const jumps = [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];
+            for (const [dr, dc] of jumps) {
+              const nr = r + dr, nc = c + dc;
+              if (!inBounds(nr, nc)) continue;
+              const t = b[nr][nc];
+              if (!t || t.color !== color) {
+                moves.push({ from: { r, c }, to: { r: nr, c: nc }, piece: p, captured: t || null });
+              }
+            }
+          } else if (p.type === 'b' || p.type === 'r' || p.type === 'q') {
+            const dirs = [];
+            if (p.type === 'b' || p.type === 'q') dirs.push([-1,-1],[-1,1],[1,-1],[1,1]);
+            if (p.type === 'r' || p.type === 'q') dirs.push([-1,0],[1,0],[0,-1],[0,1]);
+            for (const [dr, dc] of dirs) {
+              let nr = r + dr, nc = c + dc;
+              while (inBounds(nr, nc)) {
+                const t = b[nr][nc];
+                if (!t) {
+                  moves.push({ from: { r, c }, to: { r: nr, c: nc }, piece: p });
+                } else {
+                  if (t.color !== color) {
+                    moves.push({ from: { r, c }, to: { r: nr, c: nc }, piece: p, captured: t });
+                  }
+                  break;
+                }
+                nr += dr; nc += dc;
+              }
+            }
+          } else if (p.type === 'k') {
+            for (let dr = -1; dr <= 1; dr++) {
+              for (let dc = -1; dc <= 1; dc++) {
+                if (!dr && !dc) continue;
+                const nr = r + dr, nc = c + dc;
+                if (!inBounds(nr, nc)) continue;
+                const t = b[nr][nc];
+                if (!t || t.color !== color) {
+                  moves.push({ from: { r, c }, to: { r: nr, c: nc }, piece: p, captured: t || null });
+                }
+              }
+            }
+            // Rok
+            const homeRow = color === 'w' ? 7 : 0;
+            const enemy = color === 'w' ? 'b' : 'w';
+            if (r === homeRow && c === 4 && !isSquareAttacked(b, homeRow, 4, enemy)) {
+              const kSide = color === 'w' ? st.castling.wK : st.castling.bK;
+              if (kSide && !b[homeRow][5] && !b[homeRow][6] &&
+                  b[homeRow][7] && b[homeRow][7].color === color && b[homeRow][7].type === 'r' &&
+                  !isSquareAttacked(b, homeRow, 5, enemy) && !isSquareAttacked(b, homeRow, 6, enemy)) {
+                moves.push({
+                  from: { r: homeRow, c: 4 },
+                  to: { r: homeRow, c: 6 },
+                  piece: p,
+                  castle: 'K'
+                });
+              }
+              const qSide = color === 'w' ? st.castling.wQ : st.castling.bQ;
+              if (qSide && !b[homeRow][3] && !b[homeRow][2] && !b[homeRow][1] &&
+                  b[homeRow][0] && b[homeRow][0].color === color && b[homeRow][0].type === 'r' &&
+                  !isSquareAttacked(b, homeRow, 3, enemy) && !isSquareAttacked(b, homeRow, 2, enemy)) {
+                moves.push({
+                  from: { r: homeRow, c: 4 },
+                  to: { r: homeRow, c: 2 },
+                  piece: p,
+                  castle: 'Q'
+                });
+              }
+            }
+          }
+        }
+      }
+      return moves;
+    }
+
+    function applyMoveToState(st, mv) {
+      const next = cloneState(st);
+      const b = next.board;
+      const p = b[mv.from.r][mv.from.c];
+      b[mv.from.r]
 
